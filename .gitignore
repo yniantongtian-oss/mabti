@@ -1,0 +1,4 @@
+node_modules/
+dist-demo/
+test/screens/
+.DS_Store

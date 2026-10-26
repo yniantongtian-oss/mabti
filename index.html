@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>码BTI 代码人格测试</title>
+<meta name="description" content="输入 GitHub 用户名，从提交时间、commit 信息和仓库习惯里鉴定你的代码人格。16 种类型，纯前端计算，数据不离开浏览器。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="码BTI：测测你的 GitHub 代码人格">
+<meta property="og:description" content="从提交记录里看出你是哪种程序员：16 种代码人格、成就徽章、代码生物钟和好友合盘。">
+<meta property="og:url" content="https://yniantongtian-oss.github.io/mabti/">
+<meta property="og:image" content="https://yniantongtian-oss.github.io/mabti/assets/og.jpg">
+<link rel="canonical" href="https://yniantongtian-oss.github.io/mabti/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f6f7f3">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<div class="demo-banner" id="demo-banner" hidden>
+  <div class="wrap">预览版：用的是内置的示例数据。想测真实账号，打开 <a href="https://yniantongtian-oss.github.io/mabti/" target="_blank" rel="noopener noreferrer">yniantongtian-oss.github.io/mabti</a>。</div>
+</div>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="./" data-action="home" aria-label="码BTI 首页">
+      <svg viewBox="0 0 34 34" aria-hidden="true">
+        <rect x="0" y="0" width="10" height="10" rx="2.5" fill="var(--l2)"/>
+        <rect x="12" y="0" width="10" height="10" rx="2.5" fill="var(--l4)"/>
+        <rect x="24" y="0" width="10" height="10" rx="2.5" fill="var(--cell)"/>
+        <rect x="0" y="12" width="10" height="10" rx="2.5" fill="var(--cell)"/>
+        <rect x="12" y="12" width="10" height="10" rx="2.5" fill="var(--l3)"/>
+        <rect x="24" y="12" width="10" height="10" rx="2.5" fill="var(--l1)"/>
+        <rect x="0" y="24" width="10" height="10" rx="2.5" fill="var(--l4)"/>
+        <rect x="12" y="24" width="10" height="10" rx="2.5" fill="var(--l1)"/>
+        <rect x="24" y="24" width="10" height="10" rx="2.5" fill="var(--l3)"/>
+      </svg>
+      码BTI
+    </a>
+    <nav class="topnav" aria-label="页面导航">
+      <a href="#types" data-scroll="types">16 种人格</a>
+      <a href="#how" data-scroll="how">怎么算的</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section id="view-home" class="view">
+    <div class="hero">
+      <div class="wrap">
+        <div class="hero-grid" id="hero-grid" aria-hidden="true"></div>
+        <div class="hero-body">
+        <div class="hero-copy">
+          <p class="eyebrow">GitHub 代码人格测试</p>
+          <h1>你的提交记录，<br>暴露了你是哪种程序员。</h1>
+          <p class="lede">输入 GitHub 用户名。码BTI 会读取公开的仓库、提交和动态，从协作方式、技术广度、提交风格和作息节奏四个维度，鉴定出 16 种代码人格中的一种。</p>
+          <form class="search" data-form="search" autocomplete="off">
+            <div class="search-box">
+              <span class="search-prefix">github.com/</span>
+              <label class="sr-only" for="login-input">GitHub 用户名</label>
+              <input id="login-input" name="login" placeholder="你的用户名" spellcheck="false" autocapitalize="off" autocorrect="off" required>
+            </div>
+            <button type="submit" class="btn btn-primary">开始鉴定</button>
+          </form>
+          <p class="form-error" hidden></p>
+          <div class="try"><span id="try-label">试试这些大佬：</span><span class="try" id="try-chips"></span></div>
+          <p class="privacy">只读取公开数据，全部在你的浏览器里计算，不经过任何服务器。</p>
+        </div>
+        <figure class="hero-sample">
+          <img src="assets/sample-card.webp" width="720" height="960" alt="示例分享卡片：深夜造轮子学家，INTP，附四个维度的百分比和成就徽章">
+          <figcaption>鉴定完会生成这样一张分享卡片</figcaption>
+        </figure>
+        </div>
+      </div>
+    </div>
+
+    <section class="band" id="how">
+      <div class="wrap">
+        <div class="band-head">
+          <h2>四个维度，全部来自真实数据</h2>
+          <p>每个维度都由几项可以验证的统计综合打分。报告里会列出决定你结果的具体证据。</p>
+        </div>
+        <div class="axes-grid" id="axes-grid"></div>
+      </div>
+    </section>
+
+    <section class="band" id="types">
+      <div class="wrap">
+        <div class="band-head">
+          <h2>16 种代码人格</h2>
+          <p>点开看看每一型的超能力、致命弱点、最佳搭档和天敌。</p>
+        </div>
+        <div id="gallery"></div>
+      </div>
+    </section>
+  </section>
+
+  <section id="view-loading" class="view loading" hidden aria-live="polite">
+    <div class="wrap">
+      <div class="term">
+        <div class="term-bar"><i></i><i></i><i></i><span>mabti — zsh</span></div>
+        <div class="term-body" id="term-body"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-report" class="view" hidden></section>
+  <section id="view-error" class="view" hidden></section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-row">
+      <span>码BTI 仅供娱乐。灵感来自 MBTI，与 MBTI® 及 GitHub 官方均无关。</span>
+    </div>
+    <div class="footer-row">
+      <span>数据来自 GitHub 公开 API</span>
+      <span id="quota"></span>
+      <button type="button" class="link-btn" id="token-btn" data-action="token">设置 GitHub Token</button>
+      <a id="repo-link" href="#" target="_blank" rel="noopener noreferrer" hidden>源代码</a>
+    </div>
+  </div>
+</footer>
+
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-label="详情">
+  <div class="modal-backdrop" data-action="close"></div>
+  <div class="modal-panel">
+    <button type="button" class="modal-close" data-action="close" aria-label="关闭">×</button>
+    <div id="modal-content" style="display:grid;gap:14px"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>
