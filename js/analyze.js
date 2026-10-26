@@ -32,7 +32,7 @@ export function localParts(utc, offsetMin) {
 // Commits made in GitHub's web editor or by CI are stamped +00:00. If the person
 // clearly lives elsewhere (a consistent non-zero offset on their own commits), we
 // read those zero-offset commits, and all events, in that home offset instead.
-export function inferOffset(parsed, fallback = 0) {
+export function voteOffset(parsed, fallback = 0) {
   const counts = new Map();
   let zero = 0;
   let total = 0;
@@ -47,7 +47,19 @@ export function inferOffset(parsed, fallback = 0) {
   for (const [off, n] of counts) if (n > bestN) { best = off; bestN = n; }
   if (best != null && bestN >= total * 0.2) return { offset: best, source: 'commits' };
   if (zero > 0) return { offset: 0, source: 'commits' };
-  return { offset: fallback, source: 'guess' };
+  return { offset: fallback, source: 'guess', uniform: true };
+}
+
+// Cloud coding agents commit and merge from servers that keep their own clock
+// (often US time), so when AI co-authored commits dominate and there are too few
+// human ones to vote, the recorded offsets say nothing about where the person
+// lives. We then fall back to the viewer's own time zone and read every commit in
+// it; the report offers a switch for when that guess is wrong.
+export function inferOffset(commits, fallback = 0) {
+  const human = commits.filter((c) => !c.ai);
+  const aiShare = commits.length ? 1 - human.length / commits.length : 0;
+  if (human.length < 3 && aiShare >= 0.5) return { offset: fallback, source: 'guess', reason: 'ai', uniform: true };
+  return voteOffset((human.length >= 3 ? human : commits).map((c) => c.p), fallback);
 }
 
 // ---- commit filtering ------------------------------------------------------------
@@ -72,7 +84,7 @@ export function filterCommits(commits, login, now = Date.now(), followers = 0) {
     if (!p || p.utc > now + DAY || p.utc < Date.UTC(1995, 0, 1)) continue;
     const first = firstLine(c.msg);
     if (JUNK_MSG_RE.test(first)) continue;
-    plausible.push({ ...c, p, first });
+    plausible.push({ ...c, p, first, ai: AI_RE.test(c.msg || '') });
   }
   const trusted = plausible.filter((c) =>
     (c.owner || '').toLowerCase() === L ||
@@ -161,7 +173,8 @@ function hasBody(msg) {
     .some((l) => l.trim() && !TRAILER_RE.test(l.trim()));
 }
 
-export function messageStats(commits) {
+export function messageStats(commits, login = '') {
+  const self = login.toLowerCase();
   const nonMerge = commits.filter((c) => !MERGE_RE.test(c.first));
   const aiCount = nonMerge.filter((c) => AI_RE.test(c.msg)).length;
   // AI-written messages say little about the person, so style is judged on the
@@ -203,7 +216,9 @@ export function messageStats(commits) {
     if (hasBody(c.msg)) body++;
     if (CJK_RE.test(line)) cjk++;
     if (SIGNOFF_RE.test(c.msg)) signoff++;
-    const humanCo = (c.msg.match(COAUTHOR_LINE_RE) || []).filter((l) => !AI_RE.test(l));
+    // Agents often list the person themselves as a co-author; that isn't collaboration.
+    const humanCo = (c.msg.match(COAUTHOR_LINE_RE) || [])
+      .filter((l) => !AI_RE.test(l) && !(self && l.toLowerCase().includes(self)));
     if (humanCo.length) coauthor++;
     width += displayWidth(line);
     // "feat(scope):" prefixes are structure, not vocabulary.
@@ -243,10 +258,14 @@ export function messageStats(commits) {
 
 // ---- when they code -----------------------------------------------------------------
 
-export function timeStats(commits, events, offset) {
+// tz: { offset, uniform }. With `uniform`, every commit is read in tz.offset;
+// otherwise each commit keeps its own offset (so travel shows up correctly)
+// and only zero-offset commits are moved to the home offset.
+export function timeStats(commits, events, tz) {
+  const offset = tz.offset;
   let samples = commits.map((c) => ({
     utc: c.p.utc,
-    off: c.p.offset == null || c.p.offset === 0 ? offset : c.p.offset,
+    off: tz.uniform || c.p.offset == null || c.p.offset === 0 ? offset : c.p.offset,
     msg: c.first,
     repo: c.repo,
     url: c.url,
@@ -468,16 +487,18 @@ export function collabStats(commits, login, mergedPRs) {
 
 // ---- everything ---------------------------------------------------------------------------------
 
-export function analyze(raw, { now = Date.now(), fallbackOffset = 0 } = {}) {
+export function analyze(raw, { now = Date.now(), fallbackOffset = 0, forceOffset = null } = {}) {
   const user = raw.user;
   const login = user.login;
   const repos = raw.repos || [];
   const events = raw.events || [];
   const { commits, dropped } = filterCommits(raw.commits || [], login, now, user.followers);
-  const tz = inferOffset(commits.map((c) => c.p), fallbackOffset);
+  const tz = forceOffset != null
+    ? { offset: forceOffset, source: 'manual', uniform: true }
+    : inferOffset(commits, fallbackOffset);
 
-  const time = timeStats(commits, events, tz.offset);
-  const msgs = messageStats(commits);
+  const time = timeStats(commits, events, tz);
+  const msgs = messageStats(commits, login);
   const repo = repoStats(repos, user, now);
   const ev = eventStats(events, login);
   const collab = collabStats(commits, login, raw.mergedPRs);
@@ -488,7 +509,7 @@ export function analyze(raw, { now = Date.now(), fallbackOffset = 0 } = {}) {
     if (p && p.utc <= now + DAY && p.utc >= Date.UTC(1995, 0, 1)) {
       first = {
         utc: p.utc,
-        day: localParts(p.utc, p.offset ?? tz.offset).day,
+        day: localParts(p.utc, tz.uniform ? tz.offset : p.offset ?? tz.offset).day,
         msg: firstLine(raw.firstCommit.msg),
         repo: raw.firstCommit.repo,
         url: raw.firstCommit.url,

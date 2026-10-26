@@ -27,7 +27,29 @@ const TEMP_CODES = {
   SP: ['ISTP', 'ISFP', 'ESTP', 'ESFP'],
 };
 
-const state = { result: null, pair: null, run: 0, cardBlob: null, pairBlob: null };
+const state = { result: null, raw: null, tz: null, pair: null, run: 0, cardBlob: null, pairBlob: null };
+const browserOffset = () => -new Date().getTimezoneOffset();
+
+// Offsets in minutes for the time zone switch. DST zones list both seasons.
+const TZ_OPTIONS = [
+  [720, '奥克兰'], [600, '悉尼'], [540, '东京、首尔'], [480, '北京、台北、新加坡'], [420, '曼谷、雅加达'],
+  [330, '印度'], [240, '迪拜'], [180, '莫斯科'], [120, '柏林、巴黎（夏令时）'], [60, '柏林、巴黎（冬令时）、伦敦（夏令时）'],
+  [0, '伦敦（冬令时）'], [-180, '圣保罗'], [-240, '纽约（夏令时）'], [-300, '纽约（冬令时）'],
+  [-420, '旧金山（夏令时）'], [-480, '旧金山（冬令时）'], [-600, '夏威夷'],
+];
+
+function tzText(o) {
+  const h = Math.floor(Math.abs(o) / 60);
+  const m = Math.abs(o) % 60;
+  return `UTC${o < 0 ? '-' : '+'}${h}${m ? `:${pad2(m)}` : ''}`;
+}
+
+// "?tz=8" or "?tz=-4" or "?tz=5.5" -> minutes, or null.
+function parseTz(value) {
+  if (value == null || value === '') return null;
+  const minutes = Math.round(Number(value) * 60);
+  return Number.isFinite(minutes) && minutes >= -720 && minutes <= 840 && minutes % 15 === 0 ? minutes : null;
+}
 const coarse = matchMedia('(pointer: coarse)').matches;
 const tempClass = (r) => (r.kind === 'persona' ? r.temp : 'NULL');
 const trim = (s, n) => ([...String(s || '')].length > n ? `${[...s].slice(0, n).join('')}…` : String(s || ''));
@@ -49,6 +71,7 @@ function shareURL(login, vs) {
   const u = new URL(base);
   u.searchParams.set('u', login);
   if (vs) u.searchParams.set('vs', vs);
+  if (state.tz != null) u.searchParams.set('tz', String(state.tz / 60));
   return u.href;
 }
 
@@ -61,11 +84,11 @@ const profileURL = (login) => `https://github.com/${encodeURIComponent(login)}`;
 const repoURL = (login, name) => `${profileURL(login)}/${encodeURIComponent(name)}`;
 
 function tzLabel(tz) {
-  if (tz.source === 'guess') return '时区按你的浏览器估计';
-  const o = tz.offset;
-  const h = Math.floor(Math.abs(o) / 60);
-  const m = Math.abs(o) % 60;
-  return `时区 UTC${o < 0 ? '-' : '+'}${h}${m ? `:${pad2(m)}` : ''}`;
+  const t = tzText(tz.offset);
+  if (tz.source === 'manual') return `时区 ${t}（手动选择）`;
+  if (tz.source === 'guess' && tz.reason === 'ai') return `大部分提交由 AI 合作完成，时区按你的浏览器估计为 ${t}`;
+  if (tz.source === 'guess') return `时区按你的浏览器估计为 ${t}`;
+  return `时区 ${t}（按提交记录推断）`;
 }
 
 const ageText = (y) => (y < 1 ? '不到 1 年' : `${Math.floor(y)} 年`);
@@ -93,13 +116,14 @@ function readParams() {
   // Artifact previews only pass a plain #anchor, so the demo build accepts #login too.
   const hash = location.hash.slice(1).toLowerCase();
   if (!u && DEMO && DEMO_ACCOUNTS.some(([l]) => l === hash)) u = hash;
-  return { u: parseLogin(u), vs: parseLogin(q.get('vs')) };
+  return { u: parseLogin(u), vs: parseLogin(q.get('vs')), tz: parseTz(q.get('tz')) };
 }
 
 function writeURL(params, replace = false) {
   const q = new URLSearchParams();
   if (params.u) q.set('u', params.u);
   if (params.vs) q.set('vs', params.vs);
+  if (params.tz != null) q.set('tz', String(params.tz / 60));
   const url = `${location.pathname}${q.toString() ? `?${q}` : ''}`;
   try {
     history[replace ? 'replaceState' : 'pushState'](params, '', url);
@@ -112,7 +136,7 @@ function go(params) {
 }
 
 function route(params = readParams()) {
-  if (params.u) runReport(params.u, params.vs);
+  if (params.u) runReport(params.u, params.vs, params.tz ?? null);
   else showHome();
 }
 
@@ -222,11 +246,13 @@ function terminal(login) {
 
 // ---- report -----------------------------------------------------------------------
 
-async function runReport(login, vs) {
+async function runReport(login, vs, tz = null) {
   const run = ++state.run;
-  const cached = state.result && state.result.login.toLowerCase() === login.toLowerCase();
-  if (cached) {
+  const sameUser = state.result && state.result.login.toLowerCase() === login.toLowerCase();
+  if (sameUser && state.tz === tz) {
     show('report');
+  } else if (sameUser) {
+    applyTz(tz, { keepScroll: false });
   } else {
     show('loading');
     const term = terminal(login);
@@ -235,10 +261,12 @@ async function runReport(login, vs) {
       if (run !== state.run) return;
       if (raw.user.type !== 'User') throw Object.assign(new Error(raw.user.type), { code: raw.user.type === 'Bot' ? 'bot' : 'org' });
       term.step('analyze');
-      const r = buildResult(analyze(raw, { fallbackOffset: -new Date().getTimezoneOffset() }));
+      const r = buildResult(analyze(raw, { fallbackOffset: browserOffset(), forceOffset: tz }));
       await term.done(r);
       if (run !== state.run) return;
       state.result = r;
+      state.raw = raw;
+      state.tz = tz;
       state.pair = null;
       renderReport(r);
     } catch (err) {
@@ -249,7 +277,22 @@ async function runReport(login, vs) {
   if (vs) runPair(vs, false);
 }
 
-function renderReport(r) {
+// Re-read the same data in another time zone (null = infer it again).
+function applyTz(tz, { keepScroll = true } = {}) {
+  if (!state.raw) return;
+  const y = window.scrollY;
+  state.tz = tz;
+  state.result = buildResult(analyze(state.raw, { fallbackOffset: browserOffset(), forceOffset: tz }));
+  renderReport(state.result, { focus: !keepScroll });
+  if (keepScroll) {
+    window.scrollTo(0, y);
+    $('#tz-select')?.focus({ preventScroll: true });
+  }
+  writeURL({ u: state.result.login, vs: state.pair?.b.login, tz }, true);
+  if (state.pair) showPair(state.result, state.pair.b);
+}
+
+function renderReport(r, { focus = true } = {}) {
   const view = $('#view-report');
   view.innerHTML = `
     <div class="report temp-${tempClass(r)}">
@@ -268,7 +311,7 @@ function renderReport(r) {
   document.title = `${r.user.login} 的码BTI：${r.code}「${r.persona.name}」`;
   fixAvatars(view);
   if (navigator.share && !DEMO) $('[data-action="share"]', view).hidden = false;
-  $('.persona-name', view)?.focus({ preventScroll: true });
+  if (focus) $('.persona-name', view)?.focus({ preventScroll: true });
   drawCard(r);
 }
 
@@ -393,13 +436,31 @@ function clockHTML(r) {
   if (t.source === 'commits' && t.streak > 1) facts.push(['最长连续提交', `${t.streak} 天`]);
   return `
     <section class="sec">
-      <div class="sec-head"><h2>代码生物钟</h2><span class="sec-src">${src} · ${tzLabel(r.f.tz)}</span></div>
+      <div class="sec-head"><h2>代码生物钟</h2><span class="sec-src">${src}</span></div>
+      ${tzPickerHTML(r.f.tz)}
       <div class="charts-2">
         <figure class="chart">${hourBars(t.hours, t.peakHour)}<figcaption>每小时提交次数，灰底是深夜</figcaption></figure>
         <figure class="chart">${weekGrid(t.grid)}<figcaption>星期 × 小时，颜色越深提交越多</figcaption></figure>
       </div>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
     </section>`;
+}
+
+function tzPickerHTML(tz) {
+  const options = [...TZ_OPTIONS];
+  if (state.tz != null && !options.some(([o]) => o === state.tz)) options.push([state.tz, '']);
+  const opts = options
+    .map(([o, city]) => `<option value="${o}"${state.tz === o ? ' selected' : ''}>${tzText(o)}${city ? ` · ${city}` : ''}</option>`)
+    .join('');
+  return `
+    <div class="tz-row">
+      <p class="tz-note">${esc(tzLabel(tz))}。时间不对的话，换个时区：</p>
+      <label class="sr-only" for="tz-select">按哪个时区统计</label>
+      <select id="tz-select">
+        <option value="auto"${state.tz == null ? ' selected' : ''}>自动推断</option>
+        ${opts}
+      </select>
+    </div>`;
 }
 
 function langsHTML(r) {
@@ -541,6 +602,26 @@ async function nativeShare() {
 
 // ---- compatibility ----------------------------------------------------------------
 
+async function showPair(a, b) {
+  const box = $('#vs-result');
+  if (!box) return;
+  const run = state.run;
+  const c = compat(a, b);
+  state.pair = { b, c };
+  state.pairBlob = null;
+  box.innerHTML = pairHTML(a, b, c);
+  fixAvatars(box);
+  const blob = await canvasToBlob(await renderPairCard(a, b, c, { url: shareURL(a.login, b.login) })).catch(() => null);
+  if (run !== state.run || state.pair?.b !== b) return;
+  const img = $('#pair-img');
+  if (blob && img) {
+    state.pairBlob = blob;
+    img.src = URL.createObjectURL(blob);
+    img.hidden = false;
+    $('#pair-skeleton').hidden = true;
+  }
+}
+
 async function runPair(login, fromForm = true) {
   const box = $('#vs-result');
   const a = state.result;
@@ -559,22 +640,9 @@ async function runPair(login, fromForm = true) {
     });
     if (run !== state.run) return;
     if (raw.user.type !== 'User') throw Object.assign(new Error(raw.user.type), { code: raw.user.type === 'Bot' ? 'bot' : 'org' });
-    const b = buildResult(analyze(raw, { fallbackOffset: -new Date().getTimezoneOffset() }));
-    const c = compat(a, b);
-    state.pair = { b, c };
-    state.pairBlob = null;
-    box.innerHTML = pairHTML(a, b, c);
-    fixAvatars(box);
-    writeURL({ u: a.login, vs: b.login }, true);
-    const blob = await canvasToBlob(await renderPairCard(a, b, c, { url: shareURL(a.login, b.login) })).catch(() => null);
-    if (run !== state.run || state.pair?.b !== b) return;
-    const img = $('#pair-img');
-    if (blob && img) {
-      state.pairBlob = blob;
-      img.src = URL.createObjectURL(blob);
-      img.hidden = false;
-      $('#pair-skeleton').hidden = true;
-    }
+    const b = buildResult(analyze(raw, { fallbackOffset: browserOffset() }));
+    writeURL({ u: a.login, vs: b.login, tz: state.tz }, true);
+    await showPair(a, b);
   } catch (err) {
     if (run !== state.run) return;
     const info = errorInfo(err, login);
@@ -776,6 +844,11 @@ document.addEventListener('submit', (e) => {
   if (problem) { input.focus(); return; }
   if (form.dataset.form === 'vs') runPair(login);
   else go({ u: login });
+});
+
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'tz-select') return;
+  applyTz(e.target.value === 'auto' ? null : Number(e.target.value));
 });
 
 document.addEventListener('keydown', (e) => {

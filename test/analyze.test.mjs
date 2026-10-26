@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseGitDate, inferOffset, isLazy, filterCommits, analyze, localParts } from '../js/analyze.js';
+import { parseGitDate, inferOffset, voteOffset, isLazy, analyze, localParts } from '../js/analyze.js';
 import { buildResult, compat, BADGES } from '../js/persona.js';
 import { PERSONAS, partnerOf, nemesisOf, temperamentOf, AXES } from '../js/content.js';
 import { fetchProfile, parseLogin, GitHubError } from '../js/github.js';
@@ -25,12 +25,39 @@ test('parseGitDate keeps the author offset', () => {
   assert.equal(parseGitDate('nope'), null);
 });
 
-test('inferOffset prefers a consistent non-zero home offset', () => {
+test('voteOffset prefers a consistent non-zero home offset', () => {
   const mk = (off) => ({ offset: off });
-  assert.equal(inferOffset([mk(480), mk(480), mk(0), mk(0), mk(0)]).offset, 480);
-  assert.equal(inferOffset([mk(0), mk(0), mk(0)]).offset, 0);
-  assert.equal(inferOffset([], -300).offset, -300);
-  assert.equal(inferOffset([], -300).source, 'guess');
+  assert.equal(voteOffset([mk(480), mk(480), mk(0), mk(0), mk(0)]).offset, 480);
+  assert.equal(voteOffset([mk(0), mk(0), mk(0)]).offset, 0);
+  assert.equal(voteOffset([], -300).offset, -300);
+  assert.equal(voteOffset([], -300).source, 'guess');
+});
+
+test('inferOffset ignores agent clocks when AI commits dominate', () => {
+  const c = (offset, ai) => ({ p: { offset }, ai });
+  const agentHeavy = [c(-240, true), c(-240, true), c(-240, true), c(-240, true), c(480, false)];
+  const tz = inferOffset(agentHeavy, 480);
+  assert.equal(tz.offset, 480);
+  assert.equal(tz.reason, 'ai');
+  assert.equal(tz.uniform, true);
+  // With enough human commits, only those vote.
+  const mixed = [c(-240, true), c(-240, true), c(-240, true), c(-240, true), c(60, false), c(60, false), c(60, false)];
+  assert.equal(inferOffset(mixed, 480).offset, 60);
+});
+
+test('agent-heavy account is read in the viewer time zone, and can be overridden', async () => {
+  const { f, r } = await resultFor('demo-agent');
+  assert.equal(f.tz.source, 'guess');
+  assert.equal(f.tz.reason, 'ai');
+  assert.equal(f.tz.offset, 480);
+  assert.ok(f.time.lateNight > 0.7, `lateNight ${f.time.lateNight}`);
+  assert.equal(r.code[3], 'P');
+  assert.ok(r.badges.some((b) => b.id === 'ai'));
+
+  const forced = analyze((await resultFor('demo-agent')).raw, { now: NOW, fallbackOffset: 480, forceOffset: -240 });
+  assert.equal(forced.tz.source, 'manual');
+  assert.ok(forced.time.lateNight < 0.1, `forced lateNight ${forced.time.lateNight}`);
+  assert.ok(forced.time.hours.slice(11, 14).reduce((a, b) => a + b, 0) === forced.time.n);
 });
 
 test('isLazy spots low-effort commit messages', () => {

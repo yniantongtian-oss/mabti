@@ -333,6 +333,25 @@ const SPECS = {
     };
   },
 
+  // Most work lands as AI co-authored PRs merged by agents whose clock reads
+  // US Eastern time, while the person lives in UTC+8 (their events show it).
+  'demo-agent': (R, login) => ({
+    user: user(login, { name: '阿甘', created: '2025-03-01', followers: 12, following: 30, publicRepos: 23 }),
+    repos: genRepos(R, login, {
+      count: 18, forks: 5, since: '2025-03-05', shortLived: 0.3, descRatio: 0.9, licenseRatio: 0.6, starsMax: 10,
+      langs: [['Python', 5], ['TypeScript', 4], ['TeX', 2], ['Lean', 1], ['C', 2]],
+    }),
+    commits: genCommits(R, login, {
+      n: 60, off: -240, weekend: 0.3, span: 60, hours: { 11: 4, 12: 6, 13: 3 },
+      messages: (R2) => ['Add retries, page ranges and a response cache (#6)', 'feat(app): plan local sync and find duplicates (#10)',
+        'Fix host protection faults and add control-loop coverage (#4)', 'Audit the review queue and add an MCP server (#2)'][Math.floor(R2() * 4)]
+        + '\n\nCo-Authored-By: Claude <noreply@anthropic.com>',
+      repos: Array.from({ length: 10 }, (_, i) => [`${login}/proj-${i}`, 'web-flow', 1]),
+    }),
+    events: genEvents(R, login, { counts: { PushEvent: 20, PullRequestEvent: 30, CreateEvent: 15 }, hours: { 23: 3, 0: 4, 1: 2 }, off: 480, foreignDefault: 0 }),
+    mergedPRs: 0,
+  }),
+
   'demo-ghost': (R, login) => ({
     user: user(login, { created: '2023-03-03', followers: 0, following: 2, publicRepos: 0 }),
     repos: [], commits: [], events: [], mergedPRs: 0,

@@ -329,6 +329,12 @@ p { margin: 0; }
 .week .l2 { fill: var(--l2); }
 .week .l3 { fill: var(--l3); }
 .week .l4 { fill: var(--l4); }
+.tz-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: var(--text-sm); color: var(--muted); }
+.tz-note { flex: 1 1 260px; min-width: 0; }
+.tz-row select {
+  font: 14px var(--font-mono); padding: 8px 10px; border-radius: 10px; max-width: 100%;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer;
+}
 .charts-2 { display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: end; }
 
 .facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 24px; }

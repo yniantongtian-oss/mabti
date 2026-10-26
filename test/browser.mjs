@@ -125,6 +125,25 @@ for (const login of ['demo-vibe-coder', 'demo-maintainer', 'demo-ghost']) {
   await context.close();
 }
 
+// 6. Time zone switch
+{
+  const { page, errors, context } = await newPage(browser);
+  await page.goto(`${BASE}?u=demo-agent`);
+  await page.waitForSelector('#view-report:not([hidden]) .persona-name', { timeout: 15000 });
+  check((await page.textContent('.tz-note')).includes('AI'), 'tz: agent-heavy account explains the time zone guess');
+  await page.selectOption('#tz-select', '-240');
+  await page.waitForFunction(() => location.search.includes('tz=-4'));
+  check((await page.textContent('.tz-note')).includes('手动选择'), 'tz: manual zone applied');
+  await page.waitForSelector('#card-img:not([hidden])', { timeout: 15000 });
+  await page.locator('#tz-select').scrollIntoViewIfNeeded();
+  await page.locator('.tz-row').screenshot({ path: path.join(OUT, 'tz-row.png') });
+  await page.goto(`${BASE}?u=demo-agent&tz=-4`);
+  await page.waitForSelector('#view-report:not([hidden]) .persona-name', { timeout: 15000 });
+  check(await page.inputValue('#tz-select') === '-240', 'tz: ?tz= deep link selects the zone');
+  check(errors.length === 0, `tz: no console errors ${errors.join(' | ')}`);
+  await context.close();
+}
+
 await browser.close();
 close();
 console.log(`\nscreenshots in ${OUT}`);
