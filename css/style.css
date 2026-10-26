@@ -31,10 +31,10 @@
 
   --l1: var(--g-1); --l2: var(--g-2); --l3: var(--g-3); --l4: var(--g-4); --ink: var(--g-ink);
 
-  --font-sans: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Hiragino Sans GB", "Microsoft YaHei UI",
-    "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Zen Hei", system-ui, sans-serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC",
+    "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", "Fira Code", Menlo, Consolas, "Liberation Mono",
-    "Noto Sans Mono CJK SC", monospace;
+    "DejaVu Sans Mono", monospace;
   --text-xs: 12px; --text-sm: 14px; --text-md: 16px; --text-lg: 19px; --text-xl: 24px;
   --text-2xl: clamp(28px, 4.4vw, 40px); --text-3xl: clamp(32px, 6vw, 56px);
 }
@@ -178,7 +178,7 @@ p { margin: 0; }
   .hero-sample { max-width: none; transform: rotate(2deg); }
 }
 .eyebrow { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink); letter-spacing: 0.04em; }
-.hero h1 { font-size: var(--text-3xl); font-weight: 850; letter-spacing: -0.01em; }
+.hero h1 { font-size: var(--text-3xl); font-weight: 850; letter-spacing: -0.02em; }
 .lede { font-size: var(--text-lg); color: var(--muted); max-width: 62ch; }
 .try { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--text-sm); color: var(--muted); }
 .privacy { font-size: var(--text-sm); color: var(--faint); }
@@ -258,6 +258,8 @@ p { margin: 0; }
 .code-grid { max-width: 560px; }
 .code-grid svg { display: block; width: 100%; height: auto; }
 .persona-name { font-size: var(--text-3xl); font-weight: 850; }
+/* Focused only so screen readers announce the result; it isn't interactive. */
+.persona-name:focus, .persona-name:focus-visible { outline: none; }
 .persona-en { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--muted); letter-spacing: 0.02em; margin-top: -8px; }
 .persona-en b { color: var(--ink); font-weight: 600; }
 .persona-quote { font-size: var(--text-lg); }
@@ -286,7 +288,7 @@ p { margin: 0; }
 .sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
 .sec-head h2 { font-size: var(--text-xl); font-weight: 800; }
-.sec-src { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--faint); }
+.sec-src { font-size: var(--text-sm); color: var(--faint); }
 .lead { font-size: var(--text-lg); line-height: 1.8; max-width: 64ch; }
 
 .traits { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0; }

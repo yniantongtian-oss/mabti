@@ -3,14 +3,15 @@
 
 import { buildGrid, drawGrid, roundRect } from './pixel.js';
 import { drawIdenticon } from './identicon.js';
-import { TEMPERAMENTS } from './content.js';
+import { TEMPERAMENTS, codeNames } from './content.js';
+import { TIERS } from './persona.js';
 import { fmtNum, pad2, hash32 } from './util.js';
 
 const W = 1080;
 const H = 1440;
 const M = 72;
-const SANS = '"PingFang SC","HarmonyOS Sans SC","MiSans","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC","WenQuanYi Zen Hei",system-ui,sans-serif';
-const MONO = '"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,"Liberation Mono","Noto Sans Mono CJK SC","WenQuanYi Zen Hei Mono",monospace';
+const SANS = 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","WenQuanYi Zen Hei",sans-serif';
+const MONO = '"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono","Noto Sans Mono CJK SC",monospace';
 const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 
 const C = {
@@ -75,11 +76,12 @@ function fitFont(ctx, text, maxW, weight, size, min, family = SANS) {
 }
 
 // Closing punctuation never starts a line; it hangs at the end of the previous one.
-const NO_LINE_START = /^[。，、！？；：”’）》」』】…,.!?;:)\]]/;
+// (Includes full-width CJK punctuation, since names and bios can be in any language.)
+const NO_LINE_START = /^[\u3002\uff0c\u3001\uff01\uff1f\uff1b\uff1a\u201d\u2019\uff09\u300b\u300d\u300f\u3011\u2026,.!?;:)\]]/;
 
 // Wrap on CJK characters and on Latin word boundaries.
 function wrapText(ctx, text, maxW, maxLines) {
-  const tokens = text.match(/[⺀-鿿豈-﫿＀-￯“”‘’…]|[^\s⺀-鿿豈-﫿＀-￯“”‘’…]+\s*|\s+/g) || [];
+  const tokens = text.match(/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u201c\u201d\u2018\u2019\u2026]|[^\s\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u201c\u201d\u2018\u2019\u2026]+\s*|\s+/g) || [];
   const lines = [];
   let line = '';
   for (const tk of tokens) {
@@ -181,8 +183,8 @@ function drawQRPlaceholder(ctx, x, y, size, lines) {
 function drawBrand(ctx, title, date) {
   ctx.fillStyle = C.text;
   ctx.font = font(800, 36);
-  ctx.fillText('码BTI', M, 104);
-  const bx = M + ctx.measureText('码BTI').width + 16;
+  ctx.fillText('CodeBTI', M, 104);
+  const bx = M + ctx.measureText('CodeBTI').width + 16;
   ctx.fillStyle = C.muted;
   ctx.font = font(500, 26);
   ctx.fillText(title, bx, 102);
@@ -228,8 +230,9 @@ function drawBadges(ctx, badges, y) {
   let x = M;
   const h = 58;
   for (const b of badges.slice(0, 3)) {
-    ctx.font = font(700, 22, MONO);
-    const w1 = ctx.measureText(b.tier).width;
+    ctx.font = font(700, 26);
+    const stars = TIERS[b.tier].stars;
+    const w1 = ctx.measureText(stars).width;
     ctx.font = font(650, 28);
     const w2 = ctx.measureText(b.name).width;
     const w = 22 + w1 + 12 + 34 + 10 + w2 + 24;
@@ -241,9 +244,9 @@ function drawBadges(ctx, badges, y) {
     ctx.lineWidth = 2;
     ctx.stroke();
     let cx = x + 22;
-    ctx.font = font(700, 22, MONO);
+    ctx.font = font(700, 26);
     ctx.fillStyle = TIER[b.tier];
-    ctx.fillText(b.tier, cx, y + 37);
+    ctx.fillText(stars, cx, y + 38);
     cx += w1 + 12;
     ctx.font = `28px ${EMOJI}`;
     ctx.fillText(b.icon, cx, y + 39);
@@ -279,9 +282,9 @@ async function drawFooter(ctx, { url, caption, left, sample = false }) {
   const qx = W - M - qs;
   const qy = 1172;
   const ok = !sample && await drawQR(ctx, url, qx, qy, qs);
-  if (!ok) drawQRPlaceholder(ctx, qx, qy, qs, sample ? ['示例卡片'] : ['部署后', '显示二维码']);
+  if (!ok) drawQRPlaceholder(ctx, qx, qy, qs, sample ? ['SAMPLE'] : ['QR code', 'after deploy']);
   ctx.textAlign = 'center';
-  ctx.font = font(500, 22);
+  ctx.font = font(500, 20);
   ctx.fillStyle = C.muted;
   ctx.fillText(caption, qx + qs / 2, qy + qs + 34);
   ctx.textAlign = 'left';
@@ -300,7 +303,7 @@ export async function renderCard(r, { url = '', date = new Date(), sample = fals
   const [img] = await Promise.all([loadImage(avatarURL(u)), document.fonts?.ready]);
 
   background(ctx, ink);
-  drawBrand(ctx, 'GitHub 代码人格鉴定', date);
+  drawBrand(ctx, 'GitHub code personality', date);
 
   drawAvatar(ctx, img, u.login, M, 132, 96);
   const tx = M + 96 + 26;
@@ -318,13 +321,13 @@ export async function renderCard(r, { url = '', date = new Date(), sample = fals
   fitFont(ctx, p.name, W - 2 * M, 850, 80, 50);
   ctx.fillText(p.name, M, 640);
 
-  ctx.font = font(500, 28, MONO);
+  ctx.font = font(500, 28);
   ctx.fillStyle = C.muted;
-  ctx.fillText(p.en, M, 688);
+  ctx.fillText(ellipsize(ctx, r.kind === 'persona' ? codeNames(r.code).join(' · ') : 'No public footprint', 680), M, 688);
   ctx.textAlign = 'right';
   ctx.fillStyle = ink;
   ctx.font = font(650, 28);
-  ctx.fillText(r.kind === 'persona' ? `${TEMPERAMENTS[temp].name} · ${temp}` : '空指针', W - M, 688);
+  ctx.fillText(r.kind === 'persona' ? `${TEMPERAMENTS[temp].name} · ${temp}` : 'null pointer', W - M, 688);
   ctx.textAlign = 'left';
 
   ctx.font = font(600, 26, MONO);
@@ -344,7 +347,7 @@ export async function renderCard(r, { url = '', date = new Date(), sample = fals
   } else {
     ctx.font = font(500, 28, MONO);
     ctx.fillStyle = C.muted;
-    ['没有公开仓库', '没有公开提交', '没有公开动态'].forEach((t, i) => ctx.fillText(`> ${t}`, M, y + 36 + i * 46));
+    ['no public repos', 'no public commits', 'no public activity'].forEach((t, i) => ctx.fillText(`> ${t}`, M, y + 36 + i * 46));
     y += 150;
   }
   drawBadges(ctx, r.badges, y + 16);
@@ -352,19 +355,20 @@ export async function renderCard(r, { url = '', date = new Date(), sample = fals
   await drawFooter(ctx, {
     url,
     sample,
-    caption: caption || (sample ? '虚构账号，仅为示例' : url ? '扫码看完整报告' : '码BTI 预览版'),
+    caption: caption || (sample ? 'Fictional sample account' : url ? 'Scan for the full report' : 'CodeBTI preview'),
     left: () => {
       ctx.font = font(500, 22);
       ctx.fillStyle = C.faint;
-      ctx.fillText('代码生物钟 · 每小时提交次数', M, 1206);
+      ctx.fillText('Coding hours · commits per hour', M, 1206);
       drawHours(ctx, f.time.hours, M, 1222, 640, 66, ink, f.time.peakHour);
       const parts = [];
       if (r.lang) parts.push(r.lang.name);
-      parts.push(`码龄 ${Math.max(1, Math.floor(f.prof.ageYears))} 年`);
+      const years = Math.max(1, Math.floor(f.prof.ageYears));
+      parts.push(`${years} yr${years === 1 ? '' : 's'} on GitHub`);
       parts.push(`★ ${fmtNum(f.repo.stars)}`);
       const l = f.time.latest;
-      if (l) parts.push(`最晚 ${pad2(l.hour)}:${pad2(l.minute)}`);
-      ctx.font = font(500, 26, MONO);
+      if (l) parts.push(`latest ${pad2(l.hour)}:${pad2(l.minute)}`);
+      ctx.font = font(500, 26);
       ctx.fillStyle = C.muted;
       ctx.fillText(ellipsize(ctx, parts.join(' · '), 680), M, 1372);
     },
@@ -379,7 +383,7 @@ export async function renderPairCard(a, b, c, { url = '', date = new Date() } = 
   const [ia, ib] = await Promise.all([loadImage(avatarURL(a.user)), loadImage(avatarURL(b.user)), document.fonts?.ready]);
 
   background(ctx, ink);
-  drawBrand(ctx, '代码人格合盘', date);
+  drawBrand(ctx, 'Code personality match', date);
 
   const cols = [[a, ia, 290], [b, ib, 790]];
   for (const [r, img, cx] of cols) {
@@ -410,7 +414,7 @@ export async function renderPairCard(a, b, c, { url = '', date = new Date() } = 
   drawGrid(ctx, digits, { x: W / 2 - dw / 2 - 30, y: 676, cell: 26, gap: 6, radius: 5, colors: RAMPS[tempOf(a)] });
   ctx.fillStyle = C.muted;
   ctx.font = font(700, 40);
-  ctx.fillText('分', W / 2 + dw / 2 - 10, 890);
+  ctx.fillText('/100', W / 2 + dw / 2 - 10, 890);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = C.text;
@@ -434,9 +438,9 @@ export async function renderPairCard(a, b, c, { url = '', date = new Date() } = 
 
   await drawFooter(ctx, {
     url,
-    caption: url ? '扫码测测你们的' : '码BTI 预览版',
+    caption: url ? 'Scan to compare yours' : 'CodeBTI preview',
     left: () => {
-      const rows = [['人格契合', c.typeScore], ['生物钟', c.clockScore], ['技术栈', c.langScore]];
+      const rows = [['Type match', c.typeScore], ['Schedule', c.clockScore], ['Tech stack', c.langScore]];
       rows.forEach(([label, v], i) => {
         const ry = 1250 + i * 46;
         ctx.font = font(500, 24);

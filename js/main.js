@@ -1,8 +1,8 @@
 import { SITE } from './config.js';
 import { fetchProfile, parseLogin, getToken, setToken, onQuota, isDemo } from './github.js';
 import { analyze } from './analyze.js';
-import { buildResult, compat } from './persona.js';
-import { AXES, PERSONAS, TEMPERAMENTS, ORG, temperamentOf, partnerOf, nemesisOf } from './content.js';
+import { buildResult, compat, TIERS } from './persona.js';
+import { AXES, PERSONAS, TEMPERAMENTS, ORG, codeNames, temperamentOf, partnerOf, nemesisOf } from './content.js';
 import { buildGrid, gridSVG, applyGrid } from './pixel.js';
 import { hourBars, weekGrid, langBar, meterHTML } from './charts.js';
 import { renderCard, renderPairCard, canvasToBlob, avatarURL } from './card.js';
@@ -15,10 +15,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const DEMO = isDemo();
 const BASE_TITLE = document.title;
 
-const FAMOUS = ['torvalds', 'yyx990803', 'ruanyf', 'karpathy', 'antirez', 'gaearon'];
+const FAMOUS = ['torvalds', 'gaearon', 'karpathy', 'antirez', 'sindresorhus', 'yyx990803'];
 const DEMO_ACCOUNTS = [
-  ['demo-night-owl', '夜猫子'], ['demo-vibe-coder', 'Vibe Coder'], ['demo-maintainer', '维护者'],
-  ['demo-pit-digger', '开坑王'], ['demo-nine-to-five', '准点下班'], ['demo-hype', '气氛组'], ['demo-ai-pair', 'AI 搭子'],
+  ['demo-night-owl', 'Night owl'], ['demo-vibe-coder', 'Vibe coder'], ['demo-maintainer', 'Maintainer'],
+  ['demo-pit-digger', 'Serial starter'], ['demo-nine-to-five', 'Nine-to-five'], ['demo-hype', 'Hype engine'], ['demo-ai-pair', 'AI pair'],
 ];
 const TEMP_CODES = {
   NT: ['INTJ', 'INTP', 'ENTJ', 'ENTP'],
@@ -32,10 +32,10 @@ const browserOffset = () => -new Date().getTimezoneOffset();
 
 // Offsets in minutes for the time zone switch. DST zones list both seasons.
 const TZ_OPTIONS = [
-  [720, '奥克兰'], [600, '悉尼'], [540, '东京、首尔'], [480, '北京、台北、新加坡'], [420, '曼谷、雅加达'],
-  [330, '印度'], [240, '迪拜'], [180, '莫斯科'], [120, '柏林、巴黎（夏令时）'], [60, '柏林、巴黎（冬令时）、伦敦（夏令时）'],
-  [0, '伦敦（冬令时）'], [-180, '圣保罗'], [-240, '纽约（夏令时）'], [-300, '纽约（冬令时）'],
-  [-420, '旧金山（夏令时）'], [-480, '旧金山（冬令时）'], [-600, '夏威夷'],
+  [720, 'Auckland'], [600, 'Sydney'], [540, 'Tokyo, Seoul'], [480, 'Beijing, Singapore'], [420, 'Bangkok, Jakarta'],
+  [330, 'India'], [240, 'Dubai'], [180, 'Moscow'], [120, 'Berlin, Paris (summer)'], [60, 'Berlin, Paris (winter), London (summer)'],
+  [0, 'London (winter)'], [-180, 'São Paulo'], [-240, 'New York (summer)'], [-300, 'New York (winter)'],
+  [-420, 'San Francisco (summer)'], [-480, 'San Francisco (winter)'], [-600, 'Hawaii'],
 ];
 
 function tzText(o) {
@@ -54,6 +54,8 @@ const coarse = matchMedia('(pointer: coarse)').matches;
 const tempClass = (r) => (r.kind === 'persona' ? r.temp : 'NULL');
 const trim = (s, n) => ([...String(s || '')].length > n ? `${[...s].slice(0, n).join('')}…` : String(s || ''));
 const miniCode = (code, cell = 5) => gridSVG(buildGrid(code, { noise: 0, seed: code }), { cell, gap: 1.4, radius: 1.2, label: code });
+const plural = (n, word) => `${fmtNum(n)} ${word}${n === 1 ? '' : 's'}`;
+const subtitle = (r) => (r.kind === 'persona' ? codeNames(r.code).join(' · ') : 'No public footprint');
 
 // ---- links ------------------------------------------------------------------------
 
@@ -77,7 +79,7 @@ function shareURL(login, vs) {
 
 function shareText(r) {
   const link = shareURL(r.login);
-  return `我的码BTI是 ${r.code}「${r.persona.name}」：${r.persona.tagline}${link ? ` 测测你的 → ${link}` : ''}`;
+  return `My CodeBTI is ${r.code}, ${r.persona.name}: ${r.persona.tagline}${link ? ` Find yours → ${link}` : ''}`;
 }
 
 const profileURL = (login) => `https://github.com/${encodeURIComponent(login)}`;
@@ -85,13 +87,13 @@ const repoURL = (login, name) => `${profileURL(login)}/${encodeURIComponent(name
 
 function tzLabel(tz) {
   const t = tzText(tz.offset);
-  if (tz.source === 'manual') return `时区 ${t}（手动选择）`;
-  if (tz.source === 'guess' && tz.reason === 'ai') return `大部分提交由 AI 合作完成，时区按你的浏览器估计为 ${t}`;
-  if (tz.source === 'guess') return `时区按你的浏览器估计为 ${t}`;
-  return `时区 ${t}（按提交记录推断）`;
+  if (tz.source === 'manual') return `Time zone ${t}, picked by hand`;
+  if (tz.source === 'guess' && tz.reason === 'ai') return `Most commits were made with AI agents, so times are shown in your browser’s time zone (${t})`;
+  if (tz.source === 'guess') return `Times are shown in your browser’s time zone (${t})`;
+  return `Time zone ${t}, read from the commit history`;
 }
 
-const ageText = (y) => (y < 1 ? '不到 1 年' : `${Math.floor(y)} 年`);
+const ageText = (y) => (y < 1 ? 'less than a year' : plural(Math.floor(y), 'year'));
 const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -147,12 +149,12 @@ function renderHome() {
   $('#try-chips').innerHTML = chips
     .map(([login, label]) => `<button type="button" class="chip" data-login="${esc(login)}">${esc(label)}</button>`)
     .join('');
-  if (DEMO) $('#try-label').textContent = '示例账号：';
+  if (DEMO) $('#try-label').textContent = 'Sample accounts:';
 
   $('#axes-grid').innerHTML = Object.values(AXES).map((a) => `
     <div class="axis-card">
       <div class="axis-letters">${miniCode(a.first, 6)}<span>/</span>${miniCode(a.second, 6)}</div>
-      <h3>${a.title}：${a.firstName}还是${a.secondName}</h3>
+      <h3>${a.title}: ${a.firstName} or ${a.secondName}</h3>
       <p>${a.hint}</p>
     </div>`).join('');
 
@@ -200,7 +202,7 @@ function startHero() {
 
 function terminal(login) {
   const body = $('#term-body');
-  body.innerHTML = `<div class="term-line cmd"><span class="lbl"><b>$</b> mabti analyze ${esc(login)}</span></div>`;
+  body.innerHTML = `<div class="term-line cmd"><span class="lbl"><b>$</b> codebti analyze ${esc(login)}</span></div>`;
   const cursor = document.createElement('span');
   cursor.className = 'cursor';
   body.appendChild(cursor);
@@ -221,24 +223,24 @@ function terminal(login) {
     body.appendChild(el);
     body.appendChild(cursor);
   };
-  const LABELS = { repos: '拉取公开仓库', events: '翻看最近动态', commits: '检索提交记录' };
+  const LABELS = { repos: 'Fetching public repos', events: 'Reading recent activity', commits: 'Searching commits' };
   return {
     step(name, info) {
       const [key, phase] = name.split(':');
-      if (name === 'cache') set('cache', '读取本地缓存', 'ok');
-      else if (name === 'user') set('user', '读取主页资料', '…');
+      if (name === 'cache') set('cache', 'Reading local cache', 'ok');
+      else if (name === 'user') set('user', 'Reading profile', '…');
       else if (name === 'user:done') {
-        set('user', '读取主页资料', 'ok');
+        set('user', 'Reading profile', 'ok');
         if (info?.type === 'User') Object.entries(LABELS).forEach(([k, l]) => set(k, l, '…'));
-      } else if (LABELS[key] && phase === 'done') set(key, LABELS[key], `${info.length} ${key === 'repos' ? '个' : '条'}`);
-      else if (LABELS[key] && phase === 'fail') set(key, LABELS[key], '跳过', true);
-      else if (name === 'wait') set('wait', `搜索接口限流，等待 ${info} 秒`, '…', true);
-      else if (name === 'analyze') set('analyze', '统计深夜提交、数 fix、找 typo', '…');
+      } else if (LABELS[key] && phase === 'done') set(key, LABELS[key], String(info.length));
+      else if (LABELS[key] && phase === 'fail') set(key, LABELS[key], 'skipped', true);
+      else if (name === 'wait') set('wait', `Search rate limit hit, waiting ${info}s`, '…', true);
+      else if (name === 'analyze') set('analyze', 'Counting 3 a.m. commits, fixes and typos', '…');
     },
     async done(r) {
-      set('analyze', '统计深夜提交、数 fix、找 typo', 'ok');
+      set('analyze', 'Counting 3 a.m. commits, fixes and typos', 'ok');
       await sleep(Math.max(0, 900 - (performance.now() - started)));
-      set('result', '鉴定结果', r.code);
+      set('result', 'Result', r.code);
       await sleep(500);
     },
   };
@@ -297,10 +299,10 @@ function renderReport(r, { focus = true } = {}) {
   view.innerHTML = `
     <div class="report temp-${tempClass(r)}">
       <div class="wrap">
-        <nav class="report-nav"><button type="button" class="link-btn" data-action="home">← 测测别人</button></nav>
+        <nav class="report-nav"><button type="button" class="link-btn" data-action="home">← Try another account</button></nav>
         <div class="report-body">
           ${headHTML(r)}
-          <aside class="share" aria-label="分享卡片">${shareHTML(r)}</aside>
+          <aside class="share" aria-label="Share card">${shareHTML(r)}</aside>
           <div class="report-rest">
             ${aboutHTML(r)}${badgesHTML(r)}${clockHTML(r)}${langsHTML(r)}${wordsHTML(r)}${timelineHTML(r)}${vsHTML(r)}${noteHTML(r)}
           </div>
@@ -308,7 +310,7 @@ function renderReport(r, { focus = true } = {}) {
       </div>
     </div>`;
   show('report');
-  document.title = `${r.user.login} 的码BTI：${r.code}「${r.persona.name}」`;
+  document.title = `${r.user.login} is ${r.code}, ${r.persona.name} · CodeBTI`;
   fixAvatars(view);
   if (navigator.share && !DEMO) $('[data-action="share"]', view).hidden = false;
   if (focus) $('.persona-name', view)?.focus({ preventScroll: true });
@@ -327,7 +329,7 @@ function fixAvatars(root) {
 function headHTML(r) {
   const u = r.user;
   const p = r.persona;
-  const tempName = r.kind === 'persona' ? `${r.temperament.name} · ${r.temp}` : '空指针';
+  const tempName = r.kind === 'persona' ? `${r.temperament.name} · ${r.temp}` : 'null pointer';
   const gitlog = [
     `<span class="k">commit</span> <span class="hash">${r.id}</span> (HEAD -&gt; ${esc(u.login)})`,
     `<span class="k">Author:</span> ${esc(u.name || u.login)} &lt;@${esc(u.login)}&gt;`,
@@ -340,11 +342,11 @@ function headHTML(r) {
         <img data-avatar="${esc(u.login)}" data-src="${esc(avatarURL(u, 120))}" alt="" width="52" height="52">
         <span><b>${esc(u.name || u.login)}</b><span class="mono">@${esc(u.login)}${u.bio ? ` · ${esc(trim(u.bio, 60))}` : ''}</span></span>
       </a>
-      <div class="code-grid">${gridSVG(buildGrid(r.code, { seed: u.login }), { label: `码BTI 类型 ${r.code}` })}</div>
+      <div class="code-grid">${gridSVG(buildGrid(r.code, { seed: u.login }), { label: `CodeBTI type ${r.code}` })}</div>
       <h1 class="persona-name" tabindex="-1">${esc(p.name)}</h1>
-      <p class="persona-en">${esc(p.en)} · <b>${esc(tempName)}</b></p>
+      <p class="persona-en">${esc(subtitle(r))} · <b>${esc(tempName)}</b></p>
       <p class="persona-quote"><span class="prompt">$ git commit -m</span>“${esc(p.quote)}”</p>
-      ${r.lowData ? '<p class="lowdata">公开数据比较少，这份鉴定把握不大。多写点公开代码，过段时间再来测一次。</p>' : ''}
+      ${r.lowData ? '<p class="lowdata">There isn’t much public data, so this result is a rough guess. Write more public code and check back later.</p>' : ''}
       ${r.kind === 'persona' ? axesHTML(r) : ''}
     </div>`;
 }
@@ -356,9 +358,9 @@ function axesHTML(r) {
       <div class="axis">
         <div class="axis-top">
           <span class="axis-title">${a.title}</span>
-          <span class="axis-result"><b>${a.letter}</b>${a.name}<span class="mono">${a.pct}%</span>${a.low ? '<span class="low">数据较少</span>' : ''}</span>
+          <span class="axis-result"><b>${a.letter}</b>${a.name}<span class="mono">${a.pct}%</span>${a.low ? '<span class="low">little data</span>' : ''}</span>
         </div>
-        <div class="axis-meter" role="img" aria-label="${a.firstName} ${a.pctFirst}%，${a.secondName} ${100 - a.pctFirst}%">
+        <div class="axis-meter" role="img" aria-label="${a.firstName} ${a.pctFirst}%, ${a.secondName} ${100 - a.pctFirst}%">
           <span class="side${firstDom ? ' on' : ''}">${a.first}</span>
           ${meterHTML(a.pctFirst, firstDom, r.login + a.key)}
           <span class="side${firstDom ? '' : ' on'}">${a.second}</span>
@@ -373,23 +375,23 @@ function shareHTML(r) {
   return `
     <div class="share-inner">
       <div class="card-frame">
-        <img id="card-img" alt="${esc(r.login)} 的码BTI 分享卡片：${r.code} ${esc(r.persona.name)}" hidden>
-        <div class="card-skeleton" id="card-skeleton">正在生成卡片…</div>
+        <img id="card-img" alt="Share card for ${esc(r.login)}: ${r.code}, ${esc(r.persona.name)}" hidden>
+        <div class="card-skeleton" id="card-skeleton">Drawing your card…</div>
       </div>
       <div class="share-actions">
-        <button type="button" class="btn btn-primary" data-action="save"${DEMO ? ' hidden' : ''}>保存图片</button>
-        <button type="button" class="btn btn-ghost" data-action="copy">复制链接</button>
-        <button type="button" class="btn btn-ghost" data-action="vs">和朋友合盘</button>
-        <button type="button" class="btn btn-ghost" data-action="share" hidden>分享</button>
+        <button type="button" class="btn btn-primary" data-action="save"${DEMO ? ' hidden' : ''}>Save image</button>
+        <button type="button" class="btn btn-ghost" data-action="copy">Copy link</button>
+        <button type="button" class="btn btn-ghost" data-action="vs">Compare with a friend</button>
+        <button type="button" class="btn btn-ghost" data-action="share" hidden>Share</button>
       </div>
-      <p class="share-hint">${DEMO ? '预览版不能直接下载，右键或长按卡片可以另存图片。' : `${coarse ? '长按卡片保存，' : ''}发到朋友圈、小红书或群聊。`}</p>
+      <p class="share-hint">${DEMO ? 'Downloads are off in the preview. Right-click or long-press the card to save it.' : (coarse ? 'Long-press the card to save it, then post it' : 'Post it') + ' and see which type your friends are.'}</p>
     </div>`;
 }
 
 function aboutHTML(r) {
   const p = r.persona;
   if (r.kind !== 'persona') {
-    return `<section class="sec"><div class="sec-head"><h2>人格解读</h2></div><p class="lead">${esc(p.desc)}</p></section>`;
+    return `<section class="sec"><div class="sec-head"><h2>Your personality</h2></div><p class="lead">${esc(p.desc)}</p></section>`;
   }
   const rel = (code, label, why) => `
     <button type="button" class="rel-card temp-${temperamentOf(code)}" data-type="${code}">
@@ -398,13 +400,13 @@ function aboutHTML(r) {
     </button>`;
   return `
     <section class="sec">
-      <div class="sec-head"><h2>人格解读</h2><span class="sec-src">${r.temperament.name}：${r.temperament.blurb}</span></div>
+      <div class="sec-head"><h2>Your personality</h2><span class="sec-src">${r.temperament.name}: ${r.temperament.blurb}</span></div>
       <p class="lead">${esc(p.desc)}</p>
       <dl class="traits">
-        <div><dt>超能力</dt><dd>${esc(p.power)}</dd></div>
-        <div><dt>致命弱点</dt><dd>${esc(p.weakness)}</dd></div>
+        <div><dt>Superpower</dt><dd>${esc(p.power)}</dd></div>
+        <div><dt>Fatal flaw</dt><dd>${esc(p.weakness)}</dd></div>
       </dl>
-      <div class="rel">${rel(r.partner, '最佳搭档', p.partnerWhy)}${rel(r.nemesis, '天敌', p.nemesisWhy)}</div>
+      <div class="rel">${rel(r.partner, 'Best match', p.partnerWhy)}${rel(r.nemesis, 'Nemesis', p.nemesisWhy)}</div>
     </section>`;
 }
 
@@ -412,35 +414,35 @@ function badgesHTML(r) {
   const list = r.badges.map((b) => `
     <li class="badge">
       <span class="badge-icon" aria-hidden="true">${b.icon}</span>
-      <span class="badge-name">${esc(b.name)}<span class="tier tier-${b.tier}">${b.tier}</span></span>
+      <span class="badge-name">${esc(b.name)}<span class="tier tier-${b.tier}" title="${TIERS[b.tier].label}">${TIERS[b.tier].stars} ${TIERS[b.tier].label}</span></span>
       <p>${esc(b.text)}</p>
     </li>`).join('');
   return `
     <section class="sec">
-      <div class="sec-head"><h2>成就徽章</h2><span class="sec-src">解锁 ${r.badges.length} 枚</span></div>
-      ${list ? `<ul class="badge-list">${list}</ul>` : '<p class="empty">还没有解锁徽章，多写点公开代码再来吧。</p>'}
+      <div class="sec-head"><h2>Badges</h2><span class="sec-src">${plural(r.badges.length, 'badge')} unlocked</span></div>
+      ${list ? `<ul class="badge-list">${list}</ul>` : '<p class="empty">No badges yet. Write more public code and come back.</p>'}
     </section>`;
 }
 
 function clockHTML(r) {
   const t = r.f.time;
   if (!t.n) {
-    return '<section class="sec"><div class="sec-head"><h2>代码生物钟</h2></div><p class="empty">没有找到可以分析的公开提交。</p></section>';
+    return '<section class="sec"><div class="sec-head"><h2>Coding hours</h2></div><p class="empty">No public commits to analyze.</p></section>';
   }
-  const src = { commits: `最近 ${t.n} 条提交`, events: `近 90 天 ${t.n} 条动态`, mixed: `${t.n} 条提交和动态` }[t.source];
+  const src = { commits: `Last ${plural(t.n, 'commit')}`, events: `${plural(t.n, 'event')} from the last 90 days`, mixed: `${t.n} commits and events` }[t.source];
   const clock = (x) => `${pad2(x.hour)}:${pad2(x.minute)}`;
-  const facts = [['最活跃的时候', `${WEEKDAYS[t.peakDay]} · ${hourLabel(t.peakHour)}`]];
-  if (t.latest) facts.push(['最晚的一次提交', `${clock(t.latest)} <code>${esc(trim(t.latest.msg, 48))}</code>`]);
-  if (t.earliest && t.earliest.utc !== t.latest?.utc) facts.push(['最早的一次提交', `${clock(t.earliest)} <code>${esc(trim(t.earliest.msg, 48))}</code>`]);
-  facts.push(['深夜提交（22–5 点）', pct(t.lateNight)], ['周末提交', pct(t.weekend)]);
-  if (t.source === 'commits' && t.streak > 1) facts.push(['最长连续提交', `${t.streak} 天`]);
+  const facts = [['Most active', `${WEEKDAYS[t.peakDay]} · ${hourLabel(t.peakHour)}`]];
+  if (t.latest) facts.push(['Latest commit', `${clock(t.latest)} <code>${esc(trim(t.latest.msg, 48))}</code>`]);
+  if (t.earliest && t.earliest.utc !== t.latest?.utc) facts.push(['Earliest commit', `${clock(t.earliest)} <code>${esc(trim(t.earliest.msg, 48))}</code>`]);
+  facts.push(['Late night (10 p.m.–5 a.m.)', pct(t.lateNight)], ['Weekends', pct(t.weekend)]);
+  if (t.source === 'commits' && t.streak > 1) facts.push(['Longest streak', plural(t.streak, 'day')]);
   return `
     <section class="sec">
-      <div class="sec-head"><h2>代码生物钟</h2><span class="sec-src">${src}</span></div>
+      <div class="sec-head"><h2>Coding hours</h2><span class="sec-src">${src}</span></div>
       ${tzPickerHTML(r.f.tz)}
       <div class="charts-2">
-        <figure class="chart">${hourBars(t.hours, t.peakHour)}<figcaption>每小时提交次数，灰底是深夜</figcaption></figure>
-        <figure class="chart">${weekGrid(t.grid)}<figcaption>星期 × 小时，颜色越深提交越多</figcaption></figure>
+        <figure class="chart">${hourBars(t.hours, t.peakHour)}<figcaption>Commits per hour; the shaded bands are night</figcaption></figure>
+        <figure class="chart">${weekGrid(t.grid)}<figcaption>Weekday × hour; darker means more commits</figcaption></figure>
       </div>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
     </section>`;
@@ -454,10 +456,10 @@ function tzPickerHTML(tz) {
     .join('');
   return `
     <div class="tz-row">
-      <p class="tz-note">${esc(tzLabel(tz))}。时间不对的话，换个时区：</p>
-      <label class="sr-only" for="tz-select">按哪个时区统计</label>
+      <p class="tz-note">${esc(tzLabel(tz))}. If the hours look off, pick another time zone:</p>
+      <label class="sr-only" for="tz-select">Time zone for the charts</label>
       <select id="tz-select">
-        <option value="auto"${state.tz == null ? ' selected' : ''}>自动推断</option>
+        <option value="auto"${state.tz == null ? ' selected' : ''}>Detect automatically</option>
         ${opts}
       </select>
     </div>`;
@@ -470,8 +472,8 @@ function langsHTML(r) {
     <li><a href="${repoURL(r.login, x.name)}" target="_blank" rel="noopener noreferrer">${esc(x.name)}</a><span>★ ${fmtNum(x.stars)}</span></li>`).join('');
   return `
     <section class="sec">
-      <div class="sec-head"><h2>技术成分</h2><span class="sec-src">${repo.own} 个原创仓库 · ${repo.distinctLangs} 种语言</span></div>
-      <p class="lang-title">主力语言 <b>${esc(r.lang.name)}</b>，江湖人称「${esc(r.lang.title)}」</p>
+      <div class="sec-head"><h2>Tech stack</h2><span class="sec-src">${plural(repo.own, 'original repo')} · ${plural(repo.distinctLangs, 'language')}</span></div>
+      <p class="lang-title">Main language: <b>${esc(r.lang.name)}</b>, which makes you a <b>${esc(r.lang.title)}</b></p>
       ${langBar(repo.langs)}
       ${top ? `<ol class="top-repos">${top}</ol>` : ''}
     </section>`;
@@ -481,14 +483,14 @@ function wordsHTML(r) {
   const m = r.f.msgs;
   if (m.topWords.length < 3) return '';
   const notes = [];
-  if (m.lazyTop[0]) notes.push(`写得最多的一句提交信息是「${esc(m.lazyTop[0].word)}」，一共 ${m.lazyTop[0].count} 次。`);
+  if (m.lazyTop[0]) notes.push(`Your most repeated commit message is “${esc(m.lazyTop[0].word)}”, used ${plural(m.lazyTop[0].count, 'time')}.`);
   if (m.aiCount) {
     const skipped = m.n < m.total - m.merges;
-    notes.push(`有 ${m.aiCount} 条提交署名了 AI 合作者${skipped ? '，这些没有计入提交风格的分析' : ''}。`);
+    notes.push(`${plural(m.aiCount, 'commit')} credit an AI co-author${skipped ? '; those were left out of the commit style analysis' : ''}.`);
   }
   return `
     <section class="sec">
-      <div class="sec-head"><h2>commit 口头禅</h2><span class="sec-src">提交信息里出现最多的词</span></div>
+      <div class="sec-head"><h2>Commit vocabulary</h2><span class="sec-src">Most frequent words in your commit messages</span></div>
       <ul class="words">${m.topWords.map((w) => `<li>${esc(w.word)}<b>×${w.count}</b></li>`).join('')}</ul>
       ${notes.map((n) => `<p class="note-line">${n}</p>`).join('')}
     </section>`;
@@ -497,15 +499,15 @@ function wordsHTML(r) {
 function timelineHTML(r) {
   const f = r.f;
   const u = r.user;
-  const items = [[u.createdAt?.slice(0, 10) || '', `加入 GitHub，码龄 ${ageText(f.prof.ageYears)}`]];
-  if (f.first) items.push([f.first.day, `已知最早的一次提交：<code>${esc(trim(f.first.msg, 60))}</code>（${esc(f.first.repo)}）`]);
+  const items = [[u.createdAt?.slice(0, 10) || '', `Joined GitHub (${ageText(f.prof.ageYears)} ago)`]];
+  if (f.first) items.push([f.first.day, `Earliest known commit: <code>${esc(trim(f.first.msg, 60))}</code> in ${esc(f.first.repo)}`]);
   items.sort((a, b) => a[0].localeCompare(b[0]));
-  const now = [`${fmtNum(u.publicRepos)} 个公开仓库`, `${fmtNum(f.repo.stars)} 个 Star`, `${fmtNum(u.followers)} 位关注者`];
-  if (f.collab.mergedPRs != null) now.push(`给别人的项目合并了 ${fmtNum(f.collab.mergedPRs)} 个 PR`);
+  const now = [plural(u.publicRepos, 'public repo'), plural(f.repo.stars, 'star'), plural(u.followers, 'follower')];
+  if (f.collab.mergedPRs != null) now.push(`${plural(f.collab.mergedPRs, 'PR')} merged into other people’s projects`);
   items.push([today(), now.join(' · ')]);
   return `
     <section class="sec">
-      <div class="sec-head"><h2>时光机</h2></div>
+      <div class="sec-head"><h2>Timeline</h2></div>
       <ul class="timeline">${items.map(([t, s]) => `<li><time>${esc(t)}</time><span>${s}</span></li>`).join('')}</ul>
     </section>`;
 }
@@ -513,14 +515,14 @@ function timelineHTML(r) {
 function vsHTML() {
   return `
     <section class="sec" id="vs">
-      <div class="sec-head"><h2>和朋友合盘</h2><span class="sec-src">人格、生物钟和技术栈的契合度</span></div>
+      <div class="sec-head"><h2>Compare with a friend</h2><span class="sec-src">How well your types, schedules and stacks match</span></div>
       <form class="search" data-form="vs" autocomplete="off">
         <div class="search-box">
           <span class="search-prefix">github.com/</span>
-          <label class="sr-only" for="vs-input">朋友的 GitHub 用户名</label>
-          <input id="vs-input" name="login" placeholder="朋友的用户名" spellcheck="false" autocapitalize="off" required>
+          <label class="sr-only" for="vs-input">Your friend’s GitHub username</label>
+          <input id="vs-input" name="login" placeholder="friend’s username" spellcheck="false" autocapitalize="off" required>
         </div>
-        <button type="submit" class="btn btn-primary">合盘</button>
+        <button type="submit" class="btn btn-primary">Compare</button>
       </form>
       <p class="form-error" hidden></p>
       <div class="vs-result" id="vs-result"></div>
@@ -529,10 +531,10 @@ function vsHTML() {
 
 function noteHTML(r) {
   const s = r.f.sample;
-  let text = `这份报告基于 ${s.commits} 条公开提交、${s.events} 条近 90 天的公开动态和 ${s.repos} 个公开仓库，全部在你的浏览器里计算。`;
-  if (s.droppedCommits > 0) text += `另有 ${s.droppedCommits} 条提交像是别人冒名的，已忽略。`;
-  if (r.f.partial.length) text += '有部分数据没能取到，结果可能不完整。';
-  text += `${tzLabel(r.f.tz)}。结果仅供娱乐。`;
+  let text = `This report is based on ${plural(s.commits, 'public commit')}, ${plural(s.events, 'public event')} from the last 90 days and ${plural(s.repos, 'public repo')}, all processed in your browser.`;
+  if (s.droppedCommits > 0) text += ` ${plural(s.droppedCommits, 'commit')} that looked forged by someone else were ignored.`;
+  if (r.f.partial.length) text += ' Some data couldn’t be loaded, so the result may be incomplete.';
+  text += ` ${tzLabel(r.f.tz)}. Just for fun.`;
   return `<p class="data-note">${esc(text)}</p>`;
 }
 
@@ -542,7 +544,7 @@ async function drawCard(r) {
   const img = $('#card-img');
   const skeleton = $('#card-skeleton');
   const url = shareURL(r.login);
-  const caption = DEMO ? '扫码测测你的码BTI' : undefined;
+  const caption = DEMO ? 'Scan to find your type' : undefined;
   const run = state.run;
   let blob = null;
   try {
@@ -552,7 +554,7 @@ async function drawCard(r) {
     try { blob = await canvasToBlob(await renderCard({ ...r, user: { ...r.user, avatar: '' } }, { url, caption })); } catch (err) { console.error(err); }
   }
   if (run !== state.run || !img) return;
-  if (!blob) { skeleton.textContent = '卡片生成失败，直接截图分享也可以'; return; }
+  if (!blob) { skeleton.textContent = 'Couldn’t draw the card. A screenshot works too.'; return; }
   state.cardBlob = blob;
   img.src = URL.createObjectURL(blob);
   img.hidden = false;
@@ -560,7 +562,7 @@ async function drawCard(r) {
 }
 
 function saveBlob(blob, name) {
-  if (!blob) { toast('卡片还在生成，稍等一下'); return; }
+  if (!blob) { toast('The card is still being drawn. One moment.'); return; }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -569,19 +571,19 @@ function saveBlob(blob, name) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
-  if (coarse) toast('没有自动下载的话，长按卡片图片保存');
+  if (coarse) toast('If nothing downloaded, long-press the card image to save it');
 }
 
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
-    toast('已复制，去粘贴给朋友吧');
+    toast('Copied. Go paste it somewhere.');
   } catch {
     openModal(`
-      <h2>复制这段文字</h2>
-      <label class="sr-only" for="copy-box">分享文字</label>
+      <h2>Copy this text</h2>
+      <label class="sr-only" for="copy-box">Share text</label>
       <input id="copy-box" type="text" readonly value="${esc(text)}">
-      <p class="small muted">已经帮你选中了，按 Ctrl+C 或长按复制。</p>`);
+      <p class="small muted">It’s already selected. Press Ctrl+C, or long-press to copy.</p>`);
     const box = $('#copy-box');
     box.focus();
     box.select();
@@ -591,7 +593,7 @@ async function copyText(text) {
 async function nativeShare() {
   const r = state.result;
   const text = shareText(r);
-  const file = state.cardBlob && new File([state.cardBlob], `mabti-${r.login}.png`, { type: 'image/png' });
+  const file = state.cardBlob && new File([state.cardBlob], `codebti-${r.login}.png`, { type: 'image/png' });
   try {
     if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text });
     else await navigator.share({ title: document.title, text, url: shareURL(r.login) || undefined });
@@ -627,16 +629,16 @@ async function runPair(login, fromForm = true) {
   const a = state.result;
   if (!box || !a) return;
   if (login.toLowerCase() === a.login.toLowerCase()) {
-    box.innerHTML = '<p class="empty">换个人吧，和自己合盘只会得到"同一种人格"。</p>';
+    box.innerHTML = '<p class="empty">Pick someone else. Comparing with yourself only ever says “same type”.</p>';
     return;
   }
   const run = state.run;
-  box.innerHTML = `<p class="empty">正在读取 @${esc(login)} 的提交记录…</p>`;
+  box.innerHTML = `<p class="empty">Reading @${esc(login)}’s commits…</p>`;
   if (fromForm) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   try {
     const raw = await fetchProfile(login, {
       light: true,
-      onStep: (n, info) => { if (n === 'wait') box.innerHTML = `<p class="empty">GitHub 搜索接口限流，${info} 秒后自动继续…</p>`; },
+      onStep: (n, info) => { if (n === 'wait') box.innerHTML = `<p class="empty">Hit GitHub’s search rate limit. Continuing in ${info}s…</p>`; },
     });
     if (run !== state.run) return;
     if (raw.user.type !== 'User') throw Object.assign(new Error(raw.user.type), { code: raw.user.type === 'Bot' ? 'bot' : 'org' });
@@ -646,7 +648,7 @@ async function runPair(login, fromForm = true) {
   } catch (err) {
     if (run !== state.run) return;
     const info = errorInfo(err, login);
-    box.innerHTML = `<p class="form-error">${esc(info.title)}。${esc(info.text)}</p>`;
+    box.innerHTML = `<p class="form-error">${esc(info.title)}. ${esc(info.text)}</p>`;
   }
 }
 
@@ -658,11 +660,11 @@ function pairHTML(a, b, c) {
       ${miniCode(r.code, 4)}
       <b>${esc(r.persona.name)}</b>
     </div>`;
-  const bars = [['人格契合', c.typeScore], ['生物钟', c.clockScore], ['技术栈', c.langScore]];
+  const bars = [['Type match', c.typeScore], ['Schedule', c.clockScore], ['Tech stack', c.langScore]];
   return `
     <div class="pair temp-${tempClass(a)}">
       <div class="pair-head">${side(a)}<span class="pair-x" aria-hidden="true">×</span>${side(b)}</div>
-      <div class="pair-score"><span class="num">${c.total}</span><span>分</span></div>
+      <div class="pair-score"><span class="num">${c.total}</span><span>/ 100</span></div>
       <p class="pair-verdict">${esc(c.verdict)}</p>
       <p class="pair-advice">${esc(c.advice)}</p>
       <ul class="pair-lines">${c.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
@@ -670,39 +672,39 @@ function pairHTML(a, b, c) {
         <li><span>${k}</span><i class="track"><i style="width:${Math.round(v)}%"></i></i><b>${Math.round(v)}</b></li>`).join('')}
       </ul>
       <div class="card-frame">
-        <img id="pair-img" alt="${esc(a.login)} 和 ${esc(b.login)} 的合盘卡片" hidden>
-        <div class="card-skeleton" id="pair-skeleton">正在生成合盘卡片…</div>
+        <img id="pair-img" alt="Compatibility card for ${esc(a.login)} and ${esc(b.login)}" hidden>
+        <div class="card-skeleton" id="pair-skeleton">Drawing the compatibility card…</div>
       </div>
-      <div class="share-actions"><button type="button" class="btn btn-primary" data-action="save-pair">保存合盘卡片</button></div>
+      <div class="share-actions"><button type="button" class="btn btn-primary" data-action="save-pair">Save compatibility card</button></div>
     </div>`;
 }
 
 // ---- errors -----------------------------------------------------------------------
 
 function errorInfo(err, login) {
-  const who = login ? `@${login}` : '这个账号';
+  const who = login ? `@${login}` : 'that account';
   switch (err?.code) {
     case 'not_found':
-      return { pixel: '404', title: `找不到 ${who}`, text: '检查一下拼写。GitHub 用户名只包含字母、数字和连字符，不区分大小写。' };
+      return { pixel: '404', title: `Can’t find ${who}`, text: 'Check the spelling. GitHub usernames contain only letters, numbers and hyphens, and aren’t case-sensitive.' };
     case 'invalid':
-      return { pixel: '???', title: '这不像 GitHub 用户名', text: '用户名只能包含字母、数字和单个连字符，最长 39 个字符。也可以直接粘贴主页链接。' };
+      return { pixel: '???', title: 'That doesn’t look like a GitHub username', text: 'Usernames use letters, numbers and single hyphens, up to 39 characters. You can also paste a profile link.' };
     case 'rate_limit': {
       const min = Math.max(1, Math.ceil(((err.resetAt || Date.now()) - Date.now()) / 60000));
-      return { pixel: '403', title: 'GitHub 接口限流了', text: `没登录时，GitHub 每小时只给每个网络 60 次调用，搜索每分钟 10 次。大约 ${min} 分钟后恢复；着急的话，在页面底部填一个 GitHub Token。`, token: true };
+      return { pixel: '403', title: 'GitHub’s rate limit was hit', text: `Without a login, GitHub allows 60 requests an hour per network, and 10 searches a minute. It resets in about ${plural(min, 'minute')}. In a hurry? Add a GitHub token at the bottom of the page.`, token: true };
     }
     case 'bad_token':
-      return { pixel: '401', title: 'GitHub Token 无效', text: '你保存的 Token 无效或已过期。清除它，或者换一个新的。', token: true };
+      return { pixel: '401', title: 'That GitHub token doesn’t work', text: 'The token you saved is invalid or expired. Clear it, or add a new one.', token: true };
     case 'network':
     case 'timeout':
-      return { pixel: 'NET', title: '连不上 GitHub', text: '当前网络访问 api.github.com 不太稳定。稍后重试，或者换个网络。' };
+      return { pixel: 'NET', title: 'Can’t reach GitHub', text: 'Your connection to api.github.com is unreliable right now. Try again in a moment, or from another network.' };
     case 'org':
       return { pixel: 'ORG', title: ORG.name, text: ORG.desc };
     case 'bot':
-      return { pixel: 'BOT', title: '这是一个机器人账号', text: '机器人的人格只有一种：while (true) { work(); }。换一个真人账号试试吧。' };
+      return { pixel: 'BOT', title: 'This is a bot account', text: 'Bots only have one personality: while (true) { work(); }. Try a human account.' };
     case 'demo_missing':
-      return { pixel: '404', title: '预览版没有这个账号', text: '预览版只内置了几个示例账号。部署到 GitHub Pages 之后，可以测任意 GitHub 用户。' };
+      return { pixel: '404', title: 'The preview doesn’t have that account', text: 'The preview only includes a few sample accounts. The live site works with any GitHub user.' };
     default:
-      return { pixel: 'ERR', title: '出了点问题', text: String(err?.message || err || '未知错误') };
+      return { pixel: 'ERR', title: 'Something went wrong', text: String(err?.message || err || 'Unknown error') };
   }
 }
 
@@ -718,15 +720,15 @@ function showError(err, login) {
         <form class="search" data-form="search" autocomplete="off">
           <div class="search-box">
             <span class="search-prefix">github.com/</span>
-            <label class="sr-only" for="retry-input">GitHub 用户名</label>
+            <label class="sr-only" for="retry-input">GitHub username</label>
             <input id="retry-input" name="login" value="${esc(login || '')}" spellcheck="false" autocapitalize="off" required>
           </div>
-          <button type="submit" class="btn btn-primary">重新鉴定</button>
+          <button type="submit" class="btn btn-primary">Try again</button>
         </form>
         <p class="form-error" hidden></p>
         <div class="footer-row">
-          ${info.token && !DEMO ? '<button type="button" class="btn btn-ghost" data-action="token">设置 Token</button>' : ''}
-          <button type="button" class="btn btn-ghost" data-action="home">回到首页</button>
+          ${info.token && !DEMO ? '<button type="button" class="btn btn-ghost" data-action="token">Add a token</button>' : ''}
+          <button type="button" class="btn btn-ghost" data-action="home">Back to home</button>
         </div>
       </div>
     </div>`;
@@ -760,30 +762,30 @@ function openType(code) {
     <div class="temp-${t} type-detail" style="display:grid;gap:14px">
       <div class="code-grid">${gridSVG(buildGrid(code, { seed: code }), { label: code })}</div>
       <h2>${p.name}</h2>
-      <p class="persona-en">${p.en} · <b>${TEMPERAMENTS[t].name} · ${t}</b></p>
+      <p class="persona-en">${codeNames(code).join(' · ')} · <b>${TEMPERAMENTS[t].name} · ${t}</b></p>
       <p class="persona-quote"><span class="prompt">$ git commit -m</span>“${esc(p.quote)}”</p>
       <p>${p.desc}</p>
       <dl class="traits">
-        <div><dt>超能力</dt><dd>${p.power}</dd></div>
-        <div><dt>致命弱点</dt><dd>${p.weakness}</dd></div>
+        <div><dt>Superpower</dt><dd>${p.power}</dd></div>
+        <div><dt>Fatal flaw</dt><dd>${p.weakness}</dd></div>
       </dl>
-      <p class="small muted">最佳搭档：<button type="button" class="link-btn" data-type="${partner}">${PERSONAS[partner].name}（${partner}）</button>
-      天敌：<button type="button" class="link-btn" data-type="${nemesis}">${PERSONAS[nemesis].name}（${nemesis}）</button></p>
+      <p class="small muted">Best match: <button type="button" class="link-btn" data-type="${partner}">${PERSONAS[partner].name} (${partner})</button>.
+      Nemesis: <button type="button" class="link-btn" data-type="${nemesis}">${PERSONAS[nemesis].name} (${nemesis})</button>.</p>
     </div>`);
 }
 
 function openToken() {
   const has = !!getToken();
   openModal(`
-    <h2>GitHub Token</h2>
-    <p class="small muted">没登录时，GitHub 每小时只给每个网络 60 次调用。填一个 Token 可以提高到每小时 5000 次。Token 只保存在你的浏览器里，只会发给 api.github.com。</p>
-    <p class="small muted">在 GitHub 的 Settings → Developer settings → Fine-grained tokens 里新建一个，不需要勾选任何权限。</p>
+    <h2>GitHub token</h2>
+    <p class="small muted">Without a login, GitHub allows 60 requests an hour per network. A token raises that to 5,000. The token stays in your browser and is only ever sent to api.github.com.</p>
+    <p class="small muted">Create one under GitHub Settings → Developer settings → Fine-grained tokens. It doesn’t need any permissions.</p>
     <form class="field" data-form="token" autocomplete="off">
       <label class="small" for="token-input">Token</label>
-      <input id="token-input" type="password" placeholder="${has ? '已保存。输入新的会覆盖' : 'github_pat_…'}">
+      <input id="token-input" type="password" placeholder="${has ? 'Saved. Enter a new one to replace it.' : 'github_pat_…'}">
       <div class="row">
-        <button type="submit" class="btn btn-primary">保存</button>
-        ${has ? '<button type="button" class="btn btn-ghost" data-action="clear-token">清除已保存的 Token</button>' : ''}
+        <button type="submit" class="btn btn-primary">Save</button>
+        ${has ? '<button type="button" class="btn btn-ghost" data-action="clear-token">Clear saved token</button>' : ''}
       </div>
     </form>`);
 }
@@ -813,13 +815,13 @@ document.addEventListener('click', (e) => {
   const r = state.result;
   switch (t.dataset.action) {
     case 'home': go({}); break;
-    case 'save': saveBlob(state.cardBlob, `mabti-${r?.login}.png`); break;
-    case 'save-pair': saveBlob(state.pairBlob, `mabti-${r?.login}-${state.pair?.b.login}.png`); break;
+    case 'save': saveBlob(state.cardBlob, `codebti-${r?.login}.png`); break;
+    case 'save-pair': saveBlob(state.pairBlob, `codebti-${r?.login}-${state.pair?.b.login}.png`); break;
     case 'copy': copyText(shareText(r)); break;
     case 'share': nativeShare(); break;
     case 'vs': $('#vs')?.scrollIntoView({ behavior: 'smooth' }); $('#vs-input')?.focus({ preventScroll: true }); break;
     case 'token': openToken(); break;
-    case 'clear-token': setToken(''); closeModal(); toast('已清除 Token'); break;
+    case 'clear-token': setToken(''); closeModal(); toast('Token cleared'); break;
     case 'close': closeModal(); break;
     default: break;
   }
@@ -831,15 +833,15 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const input = form.querySelector('input');
   if (form.dataset.form === 'token') {
-    if (input.value.trim()) { setToken(input.value); toast('Token 已保存'); }
+    if (input.value.trim()) { setToken(input.value); toast('Token saved'); }
     closeModal();
     return;
   }
   const errorEl = form.nextElementSibling?.classList.contains('form-error') ? form.nextElementSibling : null;
   const login = parseLogin(input.value);
   let problem = '';
-  if (!login) problem = '这不像 GitHub 用户名。只能包含字母、数字和单个连字符。';
-  else if (DEMO && !DEMO_ACCOUNTS.some(([l]) => l === login.toLowerCase())) problem = '预览版只能测内置的示例账号，点上面的按钮试试。';
+  if (!login) problem = 'That doesn’t look like a GitHub username. Use letters, numbers and single hyphens.';
+  else if (DEMO && !DEMO_ACCOUNTS.some(([l]) => l === login.toLowerCase())) problem = 'The preview only works with the sample accounts. Try one of the buttons.';
   if (errorEl) { errorEl.textContent = problem; errorEl.hidden = !problem; }
   if (problem) { input.focus(); return; }
   if (form.dataset.form === 'vs') runPair(login);
@@ -859,9 +861,9 @@ addEventListener('popstate', () => route());
 
 onQuota((q) => {
   const parts = [];
-  if (q.core) parts.push(`接口 ${q.core.remaining}/${q.core.limit}`);
-  if (q.search) parts.push(`搜索 ${q.search.remaining}/${q.search.limit}`);
-  $('#quota').textContent = parts.length ? `GitHub API 剩余额度：${parts.join(' · ')}` : '';
+  if (q.core) parts.push(`API ${q.core.remaining}/${q.core.limit}`);
+  if (q.search) parts.push(`search ${q.search.remaining}/${q.search.limit}`);
+  $('#quota').textContent = parts.length ? `GitHub API requests left: ${parts.join(' · ')}` : '';
 });
 
 // ---- start --------------------------------------------------------------------------

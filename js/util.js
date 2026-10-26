@@ -41,11 +41,11 @@ export function rng(seed) {
 
 const trimNum = (x) => String(x >= 100 ? Math.round(x) : Math.round(x * 10) / 10);
 
-// 12345 -> "1.2万", 950 -> "950"
+// 12345 -> "12.3K", 950 -> "950"
 export function fmtNum(n) {
   n = Math.round(n || 0);
-  if (n >= 1e8) return trimNum(n / 1e8) + '亿';
-  if (n >= 1e4) return trimNum(n / 1e4) + '万';
+  if (n >= 1e6) return trimNum(n / 1e6) + 'M';
+  if (n >= 1e4) return trimNum(n / 1e3) + 'K';
   return n.toLocaleString('en-US');
 }
 
@@ -53,24 +53,21 @@ export const pct = (x) => `${Math.round((x || 0) * 100)}%`;
 
 export const pad2 = (n) => String(n).padStart(2, '0');
 
-export const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+// 0 -> "midnight", 9 -> "9 a.m.", 12 -> "noon", 23 -> "11 p.m."
 export function hourLabel(h) {
-  if (h < 5) return `凌晨 ${h} 点`;
-  if (h < 8) return `清晨 ${h} 点`;
-  if (h < 12) return `上午 ${h} 点`;
-  if (h < 14) return `中午 ${h} 点`;
-  if (h < 18) return `下午 ${h - 12} 点`;
-  if (h < 22) return `晚上 ${h - 12} 点`;
-  return `深夜 ${h - 12} 点`;
+  if (h === 0) return 'midnight';
+  if (h === 12) return 'noon';
+  return h < 12 ? `${h} a.m.` : `${h - 12} p.m.`;
 }
 
-export const CJK_RE = /[㐀-鿿豈-﫿]/;
+export const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff]/;
 
 // Visual width: CJK and full-width characters count as 2.
 export function displayWidth(str) {
   let w = 0;
-  for (const ch of str) w += /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/.test(ch) ? 2 : 1;
+  for (const ch of str) w += /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/.test(ch) ? 2 : 1;
   return w;
 }
 

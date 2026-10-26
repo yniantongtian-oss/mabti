@@ -105,8 +105,8 @@ const COAUTHOR_LINE_RE = /^co-authored-by:.*$/gim;
 const SIGNOFF_RE = /^signed-off-by:/im;
 const TRAILER_RE = /^[a-z][\w-]*:\s.+$/i;
 export const MERGE_RE = /^merge (pull request|branch|remote-tracking branch|tag|commit|[0-9a-f]{7,40})\b/i;
-const CONVENTIONAL_RE = /^(feat|fix|docs?|style|refactor|perf|tests?|build|ci|chore|revert|release|deps|hotfix|types|wip|init|config|security|ui|ux|i18n)(\([^)]{0,40}\))?!?\s?[:：]\s?\S/i;
-const CONVENTIONAL_PREFIX_RE = /^[a-z]+(\([^)]{0,40}\))?!?\s?[:：]\s?/i;
+const CONVENTIONAL_RE = /^(feat|fix|docs?|style|refactor|perf|tests?|build|ci|chore|revert|release|deps|hotfix|types|wip|init|config|security|ui|ux|i18n)(\([^)]{0,40}\))?!?\s?[:\uff1a]\s?\S/i;
+const CONVENTIONAL_PREFIX_RE = /^[a-z]+(\([^)]{0,40}\))?!?\s?[:\uff1a]\s?/i;
 const LEAD_DECOR_RE =/^(?:\s|:[a-z0-9_+-]+:|\p{Extended_Pictographic}|️|‍)+/u;
 const EMOJI_RE = /\p{Extended_Pictographic}|:[a-z0-9_+-]+:/u;
 const FIX_RE = /^(fix|fixed|fixes|fixing|bugfix|hotfix|修复|修正|解决)/i;
@@ -115,7 +115,7 @@ const TYPO_RE = /typo|拼写|错别字|错字/i;
 const REVERT_RE = /^revert/i;
 const UPLOAD_RE = /^add files via upload$/i;
 const WEB_DEFAULT_RE = /^(update|create|delete|rename) [^\s]+$|^add files via upload$/i;
-const EXCLAIM_RE = /[!！]/;
+const EXCLAIM_RE = /[!\uff01]/;
 const EMOTION_SRC = String.raw`\b(?:fuck(?:ing)?|shit|damn|wtf|omg|ffs|crap|ugh+|argh+|stupid|dumb|hate|sucks?|finally|pls|plz|please work|hopefully|oops|yolo|lol|lmao|whyyy+)\b|卧槽|我靠|我操|尼玛|妈的|他妈|淦|离谱|崩溃|裂开|绝了|累死|救命|求求|终于|又改|醉了|吐了|哭了|哈哈`;
 const EMOTION_RE = new RegExp(EMOTION_SRC, 'i');
 const EMOTION_G = new RegExp(EMOTION_SRC, 'gi');
@@ -131,7 +131,7 @@ const LAZY_PHRASES = ['fix bug', 'fix bugs', 'bug fix', 'minor changes', 'minor 
 LAZY_PHRASES.forEach((p) => LAZY.add(p));
 
 export function isLazy(line) {
-  const s = line.trim().toLowerCase().replace(/[。.!！~～\s]+$/u, '');
+  const s = line.trim().toLowerCase().replace(/[\u3002.!\uff01~\uff5e\s]+$/u, '');
   if (!s) return true;
   if (LAZY.has(s) || WEB_DEFAULT_RE.test(s)) return true;
   if (/^(.)\1*$/u.test(s) || /^\d+$/.test(s)) return true;
@@ -152,7 +152,7 @@ function tokens(line) {
     const w = m[0].replace(/['-]+$/, '');
     if (w.length >= 2 && !STOP.has(w)) out.add(w);
   }
-  for (const m of line.matchAll(/[㐀-鿿]+/g)) {
+  for (const m of line.matchAll(/[\u3400-\u9fff]+/g)) {
     const run = m[0];
     if (run.length < 2) continue;
     const hits = run.length > 2 ? CJK_KEYWORDS.filter((k) => run.includes(k)) : [];

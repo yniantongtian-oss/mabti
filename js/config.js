@@ -1,6 +1,6 @@
 // Site settings. Edit these after you deploy.
 export const SITE = {
-  name: '码BTI',
+  name: 'CodeBTI',
   // Public address of the site. It is printed on share cards and encoded in their QR code.
   // Leave empty to use the address the page is served from.
   url: 'https://yniantongtian-oss.github.io/mabti/',

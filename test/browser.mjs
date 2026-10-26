@@ -40,7 +40,7 @@ async function saveCard(page, selector, file) {
   await noOverflow(page, 'home desktop');
   await page.click('[data-type="INTP"]');
   await page.waitForSelector('#modal:not([hidden])');
-  check((await page.textContent('#modal-content')).includes('深夜造轮子学家'), 'home: type modal opens');
+  check((await page.textContent('#modal-content')).includes('The Wheel Reinventor'), 'home: type modal opens');
   await page.screenshot({ path: path.join(OUT, 'modal.png') });
   await page.keyboard.press('Escape');
   check(await page.locator('#modal').isHidden(), 'home: modal closes with Escape');
@@ -55,7 +55,7 @@ async function saveCard(page, selector, file) {
   await page.fill('#login-input', 'demo-night-owl');
   await page.click('.hero .btn-primary');
   await page.waitForSelector('#view-report:not([hidden]) .persona-name', { timeout: 15000 });
-  check((await page.textContent('.persona-name')).includes('深夜造轮子学家'), 'report: INTP persona shown');
+  check((await page.textContent('.persona-name')).includes('The Wheel Reinventor'), 'report: INTP persona shown');
   check(page.url().includes('?u=demo-night-owl'), 'report: URL updated');
   await page.waitForSelector('#card-img:not([hidden])', { timeout: 15000 });
   await saveCard(page, '#card-img', 'card-intp.png');
@@ -105,11 +105,11 @@ for (const login of ['demo-vibe-coder', 'demo-maintainer', 'demo-ghost']) {
   const { page, context } = await newPage(browser);
   await page.goto(`${BASE}?u=nobody-at-all`);
   await page.waitForSelector('#view-error:not([hidden]) h1');
-  check((await page.textContent('#view-error h1')).includes('找不到'), 'error: 404 message');
+  check((await page.textContent('#view-error h1')).includes('find'), 'error: 404 message');
   await page.screenshot({ path: path.join(OUT, 'error-404.png') });
   await page.goto(`${BASE}?u=demo-org`);
   await page.waitForSelector('#view-error:not([hidden]) h1');
-  check((await page.textContent('#view-error h1')).includes('组织'), 'error: organization message');
+  check((await page.textContent('#view-error h1')).includes('organization'), 'error: organization message');
   await page.goto(BASE);
   await page.fill('#login-input', 'bad--name');
   await page.click('.hero .btn-primary');
@@ -120,7 +120,7 @@ for (const login of ['demo-vibe-coder', 'demo-maintainer', 'demo-ghost']) {
   const { page, context } = await newPage(browser, { rateLimited: true });
   await page.goto(`${BASE}?u=demo-hype`);
   await page.waitForSelector('#view-error:not([hidden]) h1');
-  check((await page.textContent('#view-error h1')).includes('限流'), 'error: rate limit message');
+  check((await page.textContent('#view-error h1')).includes('rate limit'), 'error: rate limit message');
   await page.screenshot({ path: path.join(OUT, 'error-ratelimit.png') });
   await context.close();
 }
@@ -133,7 +133,7 @@ for (const login of ['demo-vibe-coder', 'demo-maintainer', 'demo-ghost']) {
   check((await page.textContent('.tz-note')).includes('AI'), 'tz: agent-heavy account explains the time zone guess');
   await page.selectOption('#tz-select', '-240');
   await page.waitForFunction(() => location.search.includes('tz=-4'));
-  check((await page.textContent('.tz-note')).includes('手动选择'), 'tz: manual zone applied');
+  check((await page.textContent('.tz-note')).includes('picked by hand'), 'tz: manual zone applied');
   await page.waitForSelector('#card-img:not([hidden])', { timeout: 15000 });
   await page.locator('#tz-select').scrollIntoViewIfNeeded();
   await page.locator('.tz-row').screenshot({ path: path.join(OUT, 'tz-row.png') });

@@ -13,7 +13,7 @@ export function hourBars(hours, peak) {
   const H = top + chartH + 20;
   const W = 24 * step;
   const max = Math.max(1, ...hours);
-  let s = `<svg class="hours" viewBox="0 0 ${W} ${H}" role="img" aria-label="每小时提交次数，最活跃在 ${peak ?? '-'} 点">`;
+  let s = `<svg class="hours" viewBox="0 0 ${W} ${H}" role="img" aria-label="Commits per hour, peaking at ${peak ?? '-'}:00">`;
   s += `<rect class="night" x="0" y="${top}" width="${5 * step}" height="${chartH}" rx="3"/>`;
   s += `<rect class="night" x="${22 * step}" y="${top}" width="${2 * step}" height="${chartH}" rx="3"/>`;
   hours.forEach((v, h) => {
@@ -39,8 +39,8 @@ export function weekGrid(grid) {
   const H = topPad + 7 * step - gap;
   const max = Math.max(1, ...grid.flat());
   const order = [1, 2, 3, 4, 5, 6, 0];
-  const names = ['一', '二', '三', '四', '五', '六', '日'];
-  let s = `<svg class="week" viewBox="0 0 ${W} ${H}" role="img" aria-label="按星期和小时统计的提交分布">`;
+  const names = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  let s = `<svg class="week" viewBox="0 0 ${W} ${H}" role="img" aria-label="Commits by weekday and hour">`;
   for (const h of [0, 6, 12, 18]) s += `<text x="${left + h * step}" y="9">${h}</text>`;
   order.forEach((d, row) => {
     s += `<text x="0" y="${topPad + row * step + 8.5}">${names[row]}</text>`;
@@ -56,10 +56,10 @@ export function weekGrid(grid) {
 export function langBar(langs) {
   const top = langs.slice(0, 6).map((l) => ({ ...l, color: langColor(l.name) }));
   const rest = langs.slice(6).reduce((s, l) => s + l.share, 0);
-  const items = rest > 0.005 ? [...top, { name: '其他', share: rest, color: 'var(--faint)' }] : top;
+  const items = rest > 0.005 ? [...top, { name: 'Other', share: rest, color: 'var(--faint)' }] : top;
   const bar = items.map((l) => `<span style="flex:${l.share.toFixed(4)};background:${l.color}" title="${esc(l.name)} ${pct(l.share)}"></span>`).join('');
   const legend = items.map((l) => `<li><i style="background:${l.color}"></i>${esc(l.name)}<b>${pct(l.share)}</b></li>`).join('');
-  return `<div class="langbar" role="img" aria-label="语言占比">${bar}</div><ul class="lang-legend">${legend}</ul>`;
+  return `<div class="langbar" role="img" aria-label="Language breakdown">${bar}</div><ul class="lang-legend">${legend}</ul>`;
 }
 
 // A 20-square meter for an axis, lit from the dominant side.

@@ -68,7 +68,7 @@ function genRepos(R, login, o) {
     out.push({
       id: hash32(login + name), name, full_name: `${login}/${name}`, owner: { login }, private: false, fork: false,
       html_url: `https://github.com/${login}/${name}`,
-      description: R() < o.descRatio ? `${name.replace(/-/g, ' ')} — 一个小项目` : null,
+      description: R() < o.descRatio ? `${name.replace(/-/g, ' ')}: a small side project` : null,
       language: o.langs ? weighted(R, Object.fromEntries(o.langs)) : null,
       stargazers_count: i === 0 ? (o.topStars || 0) : Math.floor(R() * R() * (o.starsMax || 20)),
       forks_count: Math.floor(R() * 5), size: short && R() < 0.4 ? 0 : Math.floor(50 + R() * 5000),
@@ -175,7 +175,7 @@ const SPECS = {
       'feat(vm): add tail call optimisation', 'fix(gc): free cycles found by the mark phase',
       'chore: bump toolchain to the latest stable', 'feat: pretty-print errors with source spans'];
     return {
-      user: user(login, { name: '林夜行', bio: '写着玩，顺便造轮子', location: '杭州', created: '2017-03-14', followers: 46, following: 31, publicRepos: 25, gists: 4 }),
+      user: user(login, { name: 'Ye Lin', bio: 'Writing toy compilers for fun', location: 'Hangzhou', created: '2017-03-14', followers: 46, following: 31, publicRepos: 25, gists: 4 }),
       repos,
       commits: genCommits(R, login, {
         n: 100, off: 480, hours: NIGHT, weekend: 0.35, span: 260, body: 0.3, messages: msgs,
@@ -197,9 +197,9 @@ const SPECS = {
     commits: genCommits(R, login, {
       n: 70, off: 480, weekend: 0.45, span: 300,
       hours: { 0: 3, 1: 3, 2: 2, 10: 1, 13: 2, 14: 3, 15: 2, 16: 2, 20: 3, 21: 4, 22: 4, 23: 4 },
-      messages: ['update', 'update', 'update', 'update', 'fix', 'fix', '改了改', '能跑了', '终于好了！！', '上传',
-        'Add files via upload', 'Update index.html', 'Update index.html', '🎨 样式调整', '✨ 新页面', '提交', '修复',
-        'test', 'aaa', '改个 bug', '又改了', '1', 'Update style.css', '先这样吧'],
+      messages: ['update', 'update', 'update', 'update', 'fix', 'fix', 'tweaks', 'it runs now', 'FINALLY works!!', 'upload',
+        'Add files via upload', 'Update index.html', 'Update index.html', '🎨 styling', '✨ new page', 'commit', 'fixed',
+        'test', 'aaa', 'fix a bug', 'changed it again', '1', 'Update style.css', 'good enough for now'],
       repos: [[`${login}/my-homepage`, login, 70], [`${login}/mini-game`, login, 20], [`${login}/note-web`, login, 10]],
     }),
     events: genEvents(R, login, { counts: { PushEvent: 30, CreateEvent: 3, WatchEvent: 2 }, hours: { 0: 2, 1: 2, 14: 3, 21: 4, 22: 4 }, foreignDefault: 0 }),
@@ -229,7 +229,7 @@ const SPECS = {
   }),
 
   'demo-pit-digger': (R, login) => ({
-    user: user(login, { name: '阿坑', bio: '又开了一个新坑', created: '2019-09-01', followers: 120, following: 300, publicRepos: 48 }),
+    user: user(login, { name: 'Ari Kim', bio: 'Started another project, again', created: '2019-09-01', followers: 120, following: 300, publicRepos: 48 }),
     repos: genRepos(R, login, {
       count: 38, forks: 10, since: '2019-09-05', shortLived: 0.7, descRatio: 0.3, licenseRatio: 0.1, starsMax: 15,
       names: ['awesome-ideas', 'learn-rust', 'hello-world', 'test', 'my-first-game', 'blog'],
@@ -238,8 +238,8 @@ const SPECS = {
     commits: genCommits(R, login, {
       n: 80, off: 480, weekend: 0.4, span: 400,
       hours: { 23: 6, 0: 8, 1: 8, 2: 6, 3: 4, 14: 2, 15: 2, 20: 3, 21: 3, 22: 5 },
-      messages: ['init', 'first commit', 'update', 'wip', '随便写写', '灵感来了', '终于跑起来了！', '又是一个新坑',
-        '🚧 wip', 'fix', '改', 'Initial commit', 'add readme', '先放这', 'todo'],
+      messages: ['init', 'first commit', 'update', 'wip', 'messing around', 'got an idea', 'finally runs!', 'yet another new project',
+        '🚧 wip', 'fix', 'change', 'Initial commit', 'add readme', 'parking this here', 'todo'],
       repos: Array.from({ length: 25 }, (_, i) => [`${login}/idea-${i}`, login, 1]),
     }),
     events: genEvents(R, login, { counts: { CreateEvent: 40, WatchEvent: 60, ForkEvent: 10, PushEvent: 40, IssuesEvent: 2 }, hours: { 23: 3, 0: 4, 1: 4, 2: 2, 15: 1, 21: 2 }, foreign: { WatchEvent: 1, ForkEvent: 1 }, foreignDefault: 0.03 }),
@@ -247,17 +247,17 @@ const SPECS = {
   }),
 
   'demo-nine-to-five': (R, login) => ({
-    user: user(login, { name: '王守时', bio: '后端，Java，准时下班', company: '某电商', location: '北京', created: '2016-02-10', followers: 23, following: 5, publicRepos: 9 }),
+    user: user(login, { name: 'Wang Shou', bio: 'Backend, Java, home by six', company: 'an online store', location: 'Beijing', created: '2016-02-10', followers: 23, following: 5, publicRepos: 9 }),
     repos: genRepos(R, login, {
       count: 8, forks: 1, since: '2016-03-01', shortLived: 0, descRatio: 1, licenseRatio: 0.75, starsMax: 30,
       names: ['order-service', 'spring-notes', 'deploy-scripts'],
       langs: [['Java', 6], ['Kotlin', 1], ['Shell', 1]],
     }),
     commits: genCommits(R, login, {
-      n: 100, off: 480, hours: OFFICE, weekend: 0, span: 200, body: 0.1, bodyText: '影响范围：订单模块。已在测试环境验证。',
-      messages: ['feat(order): 新增订单导出接口', 'fix(user): 修复登录态过期后的跳转错误', 'refactor: 拆分支付回调处理逻辑',
-        'docs: 更新部署说明', 'test: 补充库存扣减的单元测试', 'chore: 升级 Spring Boot 至 3.3.4',
-        'feat(coupon): 支持满减券叠加规则', 'fix(order): 修复并发下单时库存超卖', 'perf: 订单列表查询增加索引'],
+      n: 100, off: 480, hours: OFFICE, weekend: 0, span: 200, body: 0.1, bodyText: 'Scope: order module. Verified on staging.',
+      messages: ['feat(order): add an order export endpoint', 'fix(user): redirect correctly after the session expires', 'refactor: split the payment callback handler',
+        'docs: update the deployment guide', 'test: cover stock deduction with unit tests', 'chore: upgrade Spring Boot to 3.3.4',
+        'feat(coupon): support stacking discount rules', 'fix(order): prevent overselling under concurrent orders', 'perf: index the order list query'],
       repos: [[`${login}/order-service`, login, 75], ['mall-team/gateway', login, 15], [`${login}/spring-notes`, login, 10]],
     }),
     events: genEvents(R, login, { counts: { PushEvent: 50, CreateEvent: 5, PullRequestEvent: 5, IssuesEvent: 2 }, hours: OFFICE, weekend: 0, foreignDefault: 0.1 }),
@@ -265,7 +265,7 @@ const SPECS = {
   }),
 
   'demo-hype': (R, login) => ({
-    user: user(login, { name: 'Kiki', bio: '什么都想试一下 ✨', created: '2018-01-20', followers: 900, following: 1500, publicRepos: 70 }),
+    user: user(login, { name: 'Kiki', bio: 'Wants to try everything ✨', created: '2018-01-20', followers: 900, following: 1500, publicRepos: 70 }),
     repos: genRepos(R, login, {
       count: 30, forks: 40, since: '2018-02-01', shortLived: 0.3, descRatio: 0.5, licenseRatio: 0.4, starsMax: 80,
       topStars: 640, names: ['dark-mode-everything', 'emoji-commit', 'awesome-cute-ui'],
@@ -274,7 +274,7 @@ const SPECS = {
     commits: genCommits(R, login, {
       n: 80, off: 480, weekend: 0.35, span: 160,
       hours: { 11: 3, 12: 3, 13: 2, 20: 4, 21: 6, 22: 6, 23: 5, 0: 4, 1: 3, 2: 1 },
-      messages: ['✨ add dark mode!!', '🐛 fix typo in README 😅', '🎉 first release!', 'update deps 🚀', '终于修好了！！！',
+      messages: ['✨ add dark mode!!', '🐛 fix typo in README 😅', '🎉 first release!', 'update deps 🚀', 'finally fixed it!!!',
         'wow it works', '💄 make it prettier', 'feat: rainbow buttons 🌈', 'oops', 'lol forgot this file',
         '🔥 remove old stuff', 'add more emoji'],
       repos: [[`${login}/dark-mode-everything`, login, 12], [`${login}/emoji-commit`, login, 8], [`${login}/awesome-cute-ui`, login, 6],
@@ -336,7 +336,7 @@ const SPECS = {
   // Most work lands as AI co-authored PRs merged by agents whose clock reads
   // US Eastern time, while the person lives in UTC+8 (their events show it).
   'demo-agent': (R, login) => ({
-    user: user(login, { name: '阿甘', created: '2025-03-01', followers: 12, following: 30, publicRepos: 23 }),
+    user: user(login, { name: 'Alex Gu', created: '2025-03-01', followers: 12, following: 30, publicRepos: 23 }),
     repos: genRepos(R, login, {
       count: 18, forks: 5, since: '2025-03-05', shortLived: 0.3, descRatio: 0.9, licenseRatio: 0.6, starsMax: 10,
       langs: [['Python', 5], ['TypeScript', 4], ['TeX', 2], ['Lean', 1], ['C', 2]],

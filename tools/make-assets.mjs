@@ -27,7 +27,7 @@ const out = await page.evaluate(async () => {
   s.imageSmoothingQuality = 'high';
   s.drawImage(card, 0, 0, 720, 960);
 
-  const SANS = '"PingFang SC","Noto Sans CJK SC","WenQuanYi Zen Hei",sans-serif';
+  const SANS = 'system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
   const MONO = '"SF Mono",Menlo,"DejaVu Sans Mono","WenQuanYi Zen Hei Mono",monospace';
   const og = document.createElement('canvas');
   og.width = 1200;
@@ -57,13 +57,13 @@ const out = await page.evaluate(async () => {
   drawGrid(c, buildGrid('BTI', { noise: 0.12, seed: 'og', cols: 19 }), { x: 72, y: 70, cell: 14, gap: 4, radius: 3, colors: ramp });
   c.fillStyle = '#7ee6a6';
   c.font = `600 24px ${MONO}`;
-  c.fillText('GitHub 代码人格测试', 72, 232);
+  c.fillText('GitHub code personality test', 72, 232);
   c.fillStyle = '#eef3ef';
-  c.font = `850 60px ${SANS}`;
-  ['你的提交记录，', '暴露了你是', '哪种程序员。'].forEach((l, i) => c.fillText(l, 72, 316 + i * 76));
+  c.font = `850 54px ${SANS}`;
+  ['Your commit history', 'knows what kind of', 'developer you are.'].forEach((l, i) => c.fillText(l, 72, 316 + i * 72));
   c.fillStyle = '#9aa79f';
   c.font = `500 25px ${SANS}`;
-  c.fillText('16 种代码人格 · 成就徽章 · 代码生物钟 · 好友合盘', 72, 560);
+  c.fillText('16 types · badges · coding hours · friend match', 72, 560);
 
   return { sample: small.toDataURL('image/webp', 0.86), og: og.toDataURL('image/jpeg', 0.9) };
 });

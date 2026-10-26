@@ -60,6 +60,7 @@ test('agent-heavy account is read in the viewer time zone, and can be overridden
   assert.ok(forced.time.hours.slice(11, 14).reduce((a, b) => a + b, 0) === forced.time.n);
 });
 
+// Chinese inputs check that commit messages written in Chinese are understood too.
 test('isLazy spots low-effort commit messages', () => {
   for (const s of ['update', 'Update README.md', 'fix', '修改', '...', 'aaa', '1', 'wip', 'Add files via upload', '🎉']) {
     assert.ok(isLazy(s), s);
@@ -169,7 +170,7 @@ test('all 16 personas are written and relations are consistent', () => {
   assert.equal(codes.length, 16);
   for (const code of codes) {
     const p = PERSONAS[code];
-    for (const k of ['name', 'en', 'tagline', 'desc', 'quote', 'power', 'weakness', 'partnerWhy', 'nemesisWhy']) {
+    for (const k of ['name', 'tagline', 'desc', 'quote', 'power', 'weakness', 'partnerWhy', 'nemesisWhy']) {
       assert.ok(p[k], `${code}.${k}`);
     }
     assert.equal(partnerOf(partnerOf(code)), code);

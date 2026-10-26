@@ -1,7 +1,7 @@
 {
   "name": "mabti",
   "private": true,
-  "description": "码BTI: GitHub 代码人格测试。纯前端，从公开的提交记录里鉴定 16 种代码人格。",
+  "description": "CodeBTI: find your code personality from your public GitHub commits. 16 types, runs entirely in the browser.",
   "type": "module",
   "license": "MIT",
   "scripts": {
