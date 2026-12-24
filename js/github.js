@@ -162,10 +162,11 @@ function cacheGet(login) {
 
 function cachePut(login, data) {
   store((ls) => {
+    const target = CACHE_PREFIX + login.toLowerCase();
     const keys = [];
     for (let i = 0; i < ls.length; i++) {
       const k = ls.key(i);
-      if (k?.startsWith(CACHE_PREFIX)) keys.push(k);
+      if (k !== target && k?.startsWith(CACHE_PREFIX)) keys.push(k);
     }
     if (keys.length >= CACHE_MAX) {
       keys
@@ -176,10 +177,10 @@ function cachePut(login, data) {
     }
     const value = JSON.stringify({ t: Date.now(), data });
     try {
-      ls.setItem(CACHE_PREFIX + login.toLowerCase(), value);
+      ls.setItem(target, value);
     } catch {
       keys.forEach((k) => ls.removeItem(k));
-      ls.setItem(CACHE_PREFIX + login.toLowerCase(), value);
+      ls.setItem(target, value);
     }
   });
 }
@@ -200,7 +201,7 @@ export async function fetchProfile(input, { onStep = () => {}, useCache = true, 
     const hit = cacheGet(login);
     // A light bundle (used for the friend in a compatibility check) lacks a few
     // extras, so it only satisfies light requests.
-    if (hit && (light || !hit.light)) {
+    if (hit && !hit.partial?.length && (light || !hit.light)) {
       onStep('cache', hit);
       return hit;
     }
@@ -268,7 +269,12 @@ export async function fetchProfile(input, { onStep = () => {}, useCache = true, 
 
   const core = ['repos', 'events', 'commits'];
   if (core.every((k) => bundle.partial.includes(k))) throw errors[0];
-  if (!errors.some((e) => e.code === 'rate_limit')) cachePut(login, bundle);
+  // A transient failure must not shadow a successful retry for six hours.
+  // A compatibility check also should not evict an existing full profile.
+  const previous = light && cacheGet(login);
+  if (!bundle.partial.length && (!previous || previous.light || previous.partial?.length)) {
+    cachePut(login, bundle);
+  }
   return bundle;
 }
 
